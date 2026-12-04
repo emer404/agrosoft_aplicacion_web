@@ -84,8 +84,8 @@ const CrearCuenta = () => {
       subtitle="Completa tus datos para comenzar a usar AgroSoft."
     >
       <form onSubmit={handleSubmit} className='flex flex-col gap-5'>
-      <div className='flex gap-4'>
-        <div className='flex-1'>
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+        <div>
           <label htmlFor='signup-name' className={labelClass}>
             Nombre
           </label>
@@ -103,7 +103,7 @@ const CrearCuenta = () => {
             />
           </div>
         </div>
-        <div className='flex-1'>
+        <div>
           <label htmlFor='signup-lastname' className={labelClass}>
             Apellido
           </label>
@@ -190,7 +190,7 @@ const CrearCuenta = () => {
         </div>
       </div>
 
-      <div className='flex items-center gap-2'>
+      <div className='flex items-start gap-2'>
         <input
           type="checkbox"
           id='accept-terms'

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, Bell } from 'lucide-react';
+import { Search, Bell, Menu } from 'lucide-react';
 
 /* ── Paleta del topbar (la misma del sidebar) ──────────────── */
 const BG = 'bg-[#ffff]';
@@ -26,6 +26,10 @@ interface TopbarProps {
   onBuscar?: (valor: string) => void;
   /** Se dispara al pulsar la campana */
   onNotificaciones?: () => void;
+  /** Abre el menú lateral (solo visible en móvil / tablet) */
+  onAbrirMenu?: () => void;
+  /** ¿Está abierto el menú lateral? */
+  menuAbierto?: boolean;
 }
 
 /** Iniciales para el avatar: "Emer Alcívar" → "EA" */
@@ -44,6 +48,8 @@ export default function Topbar({
   hayNotificaciones = true,
   onBuscar,
   onNotificaciones,
+  onAbrirMenu,
+  menuAbierto = false,
 }: TopbarProps) {
   const [busqueda, setBusqueda] = useState('');
 
@@ -54,10 +60,24 @@ export default function Topbar({
 
   return (
     <header
-      className={`h-[65px] flex-shrink-0 flex items-center justify-between gap-6 px-[28px] ${BG} border-b ${BORDER}`}
+      className={`h-[65px] flex-shrink-0 flex items-center justify-between gap-3 sm:gap-6 px-4 lg:px-[28px] ${BG} border-b ${BORDER}`}
     >
+      {/* Botón hamburguesa (solo móvil / tablet) */}
+      {onAbrirMenu && (
+        <button
+          type="button"
+          onClick={onAbrirMenu}
+          aria-label="Abrir menú"
+          aria-controls="menu-lateral"
+          aria-expanded={menuAbierto}
+          className={`lg:hidden w-[36px] h-[36px] shrink-0 rounded-[8px] ${SURFACE} border ${BORDER} ${TEXT} text-[#64748b] hover:text-[#1a1f2e] flex items-center justify-center transition-colors`}
+        >
+          <Menu className="w-[19px] h-[19px]" strokeWidth={2} />
+        </button>
+      )}
+
       {/* Buscador */}
-      <div className="relative flex items-center w-full max-w-[420px]">
+      <div className="relative flex items-center w-full min-w-0 max-w-[420px]">
         <Search
           className={`absolute left-[12px] w-[17px] h-[17px] ${MUTED} pointer-events-none`}
           strokeWidth={1.9}
@@ -73,7 +93,7 @@ export default function Topbar({
       </div>
 
       {/* Acciones */}
-      <div className="flex items-center gap-[16px] shrink-0">
+      <div className="flex items-center gap-2 sm:gap-[16px] shrink-0">
 
         {/* Notificaciones */}
         <button
@@ -96,7 +116,7 @@ export default function Topbar({
           <span className={`w-[34px] h-[34px] rounded-[8px] ${ACCENT} text-white text-[12px] font-bold flex items-center justify-center shrink-0`}>
             {iniciales(usuario.nombre)}
           </span>
-          <span className="text-left">
+          <span className="text-left hidden sm:block">
             <span className="block text-[13.5px] text-[#374151] font-semibold leading-none">{usuario.nombre}</span>
             <span className={`block text-[11px] ${MUTED} leading-none mt-[4px]`}>{usuario.rol}</span>
           </span>

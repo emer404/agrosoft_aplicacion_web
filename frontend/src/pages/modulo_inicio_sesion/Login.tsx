@@ -18,6 +18,7 @@ const Login = () => {
   const [password, setPassword] = useState('')
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
+  const [recordarme, setRecordarme] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,10 +26,10 @@ const Login = () => {
     setCargando(true)
 
     try {
-      const sesion = await login({ correo: email, password })
-      guardarSesion(sesion)
+      const sesion = await login({ correo: email, password, recordarme })
+      guardarSesion(sesion, recordarme)
       mostrarToast('¡Bienvenido!')
-      window.location.hash = 'inventario'
+      window.location.hash = 'inicio'
     } catch (err) {
       if (isAxiosError(err) && err.response) {
         const mensaje = (err.response.data as { message?: string | string[] })?.message
@@ -107,8 +108,14 @@ const Login = () => {
         </div>
       </div>
 
-      <div className='flex items-center gap-2'>
-        <input type="checkbox" id='remember-me' className='h-5 w-5 rounded border-gray-300 accent-[#144B29] cursor-pointer'  />
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
+        <input
+          type="checkbox"
+          id='remember-me'
+          checked={recordarme}
+          onChange={(e) => setRecordarme(e.target.checked)}
+          className='h-5 w-5 rounded border-gray-300 accent-[#144B29] cursor-pointer'
+        />
         <label htmlFor="remember-me" className='text-base font-medium text-gray-700 cursor-pointer'>
           Recordarme
         </label>

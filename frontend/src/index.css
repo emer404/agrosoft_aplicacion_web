@@ -329,6 +329,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
@@ -465,6 +467,13 @@
 
 .tabla-overflow {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Evita que las tablas compriman sus columnas en pantallas estrechas:
+   si no caben, la tarjeta desplaza horizontalmente. */
+.tabla-overflow table {
+  min-width: 720px;
 }
 
 table {
@@ -869,8 +878,14 @@ tbody td {
   to   { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes slideIn {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
 .animate-fadeIn  { animation: fadeIn  0.3s ease-out both; }
 .animate-slideUp { animation: slideUp 0.35s ease-out both; }
+.animate-slideIn { animation: slideIn 0.22s ease-out both; }
 
 .animate-row-1 { animation: slideUp 0.3s ease-out 0.04s both; }
 .animate-row-2 { animation: slideUp 0.3s ease-out 0.08s both; }

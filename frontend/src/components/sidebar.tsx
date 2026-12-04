@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cerrarSesion } from '../api/login/sesion';
 import {
@@ -6,7 +6,6 @@ import {
   User,
   Sprout,
   Map,
-  Pill,
   Bug,
   Package,
   DollarSign,
@@ -22,7 +21,22 @@ import {
 
 type MenuItem =
   | { divider: true }
-  | { name: string; icon: LucideIcon; hasSubmenu?: boolean };
+  | { name: string; icon: LucideIcon; hasSubmenu?: boolean; ruta?: string };
+
+/** Rutas del hash que abren cada módulo del menú. */
+const RUTAS_MENU: Record<string, string> = {
+  Inicio: 'inicio',
+  Perfil: 'perfil',
+  Stock: 'inventario',
+  Fitosanidad: 'fitosanidad',
+  Usuarios: 'usuarios',
+};
+
+/** Ítem del menú que corresponde a la ruta actual (Stock por defecto). */
+const itemDesdeRuta = () => {
+  const ruta = window.location.hash.replace(/^#/, '');
+  return Object.keys(RUTAS_MENU).find((item) => RUTAS_MENU[item] === ruta) ?? 'Stock';
+};
 
 /* ── Paleta del sidebar (medida desde el diseño) ───────────── */
 const BG = 'bg-[#1a3028]';           // fondo
@@ -33,37 +47,38 @@ const ACCENT = 'bg-[#22c55e]';       // barra e icono de marca
 const TEXT = 'text-[#d6dad8]';       // texto / iconos inactivos
 const MUTED = 'text-[#7d8c86]';      // subtítulo del logo
 
-export default function BarraLateral() {
-  const [activeItem, setActiveItem] = useState<string>('Stock');
+/** Clases compartidas por el aside de escritorio y el drawer móvil. */
+const ASIDE_BASE = `w-[220px] flex-shrink-0 flex flex-col ${BG} ${TEXT} select-none font-sans`;
 
+interface ContenidoProps {
+  activeItem: string;
+  onSeleccionar: (item: Extract<MenuItem, { name: string }>) => void;
+  onCerrarSesion: () => void;
+}
+
+/** Contenido interno del menú, idéntico en escritorio y en el drawer. */
+function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoProps) {
   const menuItems: MenuItem[] = [
-    { name: 'Inicio', icon: Home },
-    { name: 'Perfil', icon: User },
+    { name: 'Inicio', icon: Home, ruta: 'inicio' },
+    { name: 'Perfil', icon: User, ruta: 'perfil' },
     { name: 'Cultivos', icon: Sprout },
     { name: 'Lotes', icon: Map },
     { divider: true },
-    { name: 'Tratamientos', icon: Pill },
-    { name: 'Enfermedades', icon: Bug },
+    { name: 'Fitosanidad', icon: Bug, ruta: 'fitosanidad' },
     { divider: true },
-    { name: 'Stock', icon: Package },
+    { name: 'Stock', icon: Package, ruta: 'inventario' },
     { name: 'Ventas', icon: DollarSign },
     { name: 'IoT / Sensores', icon: Wifi },
     { divider: true },
     { name: 'Administración', icon: GraduationCap, hasSubmenu: true },
     { divider: true },
     { name: 'Estadísticas', icon: BarChart3 },
-    { name: 'Usuarios', icon: Users },
+    { name: 'Usuarios', icon: Users, ruta: 'usuarios' },
     { name: 'Configuración', icon: Settings },
   ];
 
-  const handleCerrarSesion = async () => {
-    await cerrarSesion();
-    window.location.hash = 'login';
-  };
-
   return (
-    <aside className={`w-[220px] h-screen flex-shrink-0 flex flex-col ${BG} ${TEXT} select-none font-sans`}>
-
+    <>
       {/* Logo + Navegación */}
       <div className="flex flex-col flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-[#31453e]">
 
@@ -73,7 +88,7 @@ export default function BarraLateral() {
             <Leaf className="w-[19px] h-[19px] text-white" strokeWidth={2.2} />
           </div>
           <div>
-            <h1 className="text-white text-[14px] font-bold tracking-[0.08em] leading-none">AGROSOFT</h1>
+            <h1 className="text-white text-[14px] font-bold tracking-[0.08em] leading-none">AGRO<span className="text-[#6DD4A0]">SOFT</span></h1>
             <span className={`block text-[11px] ${MUTED} leading-none mt-[6px] font-normal`}>Gestión de finca</span>
           </div>
         </div>
@@ -95,7 +110,7 @@ export default function BarraLateral() {
               <button
                 key={item.name}
                 type="button"
-                onClick={() => setActiveItem(item.name)}
+                onClick={() => onSeleccionar(item)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative w-full h-[39px] flex items-center pl-[15px] pr-[15px] rounded-[8px] text-[14px] text-left transition-colors ${
                   isActive
@@ -123,14 +138,90 @@ export default function BarraLateral() {
       <div className={`border-t border-[#31453e] px-[5px] pt-[10px] pb-[17px]`}>
         <button
           type="button"
-          onClick={handleCerrarSesion}
+          onClick={onCerrarSesion}
           className={`w-full h-[39px] flex items-center pl-[15px] pr-[15px] rounded-[8px] text-[14px] text-left ${TEXT} font-medium ${HOVER_BG} hover:text-white transition-colors`}
         >
           <LogOut className="w-[17px] h-[17px] shrink-0" strokeWidth={1.9} />
           <span className="ml-[11px]">Cerrar sesión</span>
         </button>
       </div>
+    </>
+  );
+}
 
-    </aside>
+interface BarraLateralProps {
+  /** Drawer móvil abierto. En escritorio el sidebar siempre es visible. */
+  abierta?: boolean;
+  /** Se dispara para cerrar el drawer móvil. */
+  onCerrar?: () => void;
+}
+
+export default function BarraLateral({ abierta = false, onCerrar }: BarraLateralProps) {
+  const [activeItem, setActiveItem] = useState<string>(itemDesdeRuta);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  // Mantiene resaltado el ítem correcto al navegar con el hash.
+  useEffect(() => {
+    const sincronizar = () => setActiveItem(itemDesdeRuta());
+    window.addEventListener('hashchange', sincronizar);
+    return () => window.removeEventListener('hashchange', sincronizar);
+  }, []);
+
+  // Al abrir el drawer móvil, el foco entra en el menú.
+  useEffect(() => {
+    if (abierta) drawerRef.current?.focus();
+  }, [abierta]);
+
+  const handleCerrarSesion = async () => {
+    await cerrarSesion();
+    window.location.hash = 'login';
+  };
+
+  const seleccionar = (item: Extract<MenuItem, { name: string }>) => {
+    setActiveItem(item.name);
+    if (item.ruta) window.location.hash = item.ruta;
+    // En móvil el menú se cierra al elegir una opción.
+    onCerrar?.();
+  };
+
+  return (
+    <>
+      {/* Escritorio: sidebar permanente de 220 px (diseño sin cambios) */}
+      <aside className={`${ASIDE_BASE} hidden lg:flex h-screen`}>
+        <ContenidoMenu
+          activeItem={activeItem}
+          onSeleccionar={seleccionar}
+          onCerrarSesion={handleCerrarSesion}
+        />
+      </aside>
+
+      {/* Móvil / tablet: drawer superpuesto */}
+      {abierta && (
+        <div className="lg:hidden">
+          {/* Overlay semitransparente: cierra al pulsar fuera */}
+          <div
+            className="fixed inset-0 z-[65] bg-black/50"
+            aria-hidden="true"
+            onClick={onCerrar}
+          />
+
+          <aside
+            ref={drawerRef}
+            id="menu-lateral"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú de navegación"
+            tabIndex={-1}
+            className={`${ASIDE_BASE} fixed inset-y-0 left-0 z-[70] h-[100dvh] shadow-[0_10px_40px_rgba(0,0,0,0.35)] animate-slideIn`}
+          >
+            <ContenidoMenu
+              activeItem={activeItem}
+              onSeleccionar={seleccionar}
+              onCerrarSesion={handleCerrarSesion}
+            />
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

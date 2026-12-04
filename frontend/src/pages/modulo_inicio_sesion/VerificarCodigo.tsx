@@ -4,7 +4,7 @@ import Disenoacceso from '../../components/Disenoacceso'
 import { verificarCodigo } from '../../api/login/emailCodeQueries'
 
 const casillaClass =
-  'h-16 w-12 rounded-lg border text-center text-2xl font-semibold text-[#5b6169] transition focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
+  'h-16 w-11 sm:w-12 rounded-lg border text-center text-2xl font-semibold text-[#5b6169] transition focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
 
 const LONGITUD_CODIGO = 6
 
@@ -126,7 +126,7 @@ const VerificarCodigo = () => {
     >
       <form onSubmit={handleVerificar} className='flex flex-col gap-5'>
         <div>
-          <div className='flex justify-center gap-3'>
+          <div className='flex justify-center gap-2 sm:gap-3'>
             {digitos.map((digito, indice) => (
               <input
                 key={indice}

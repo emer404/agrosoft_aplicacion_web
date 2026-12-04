@@ -1,6 +1,7 @@
 export interface LoginRequest {
   correo: string;
   password: string;
+  recordarme?: boolean;
 }
 
 export interface UsuarioSesion {

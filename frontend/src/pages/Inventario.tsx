@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import AlertaBanner from "../components/AlertaBanner";
 import InventarioTabla from "../components/InventarioTabla";
 import ProductoModal from "../components/ProductoModal";
-import BarraLateral from "../components/sidebar";
-import Topbar from "../components/Topbar";
+import AppShell from "../components/AppShell";
 // Importamos usando la nueva estructura separada
 import { getInsumos } from "../api/insumos/insumosQueries";
 import { createInsumo, updateInsumo, deleteInsumo } from "../api/insumos/insumosMutations";
@@ -174,58 +173,51 @@ function Inventario() {
   };
 
   return (
-    <div className="flex min-h-screen">
-      <BarraLateral />
-
-      <div className="flex-1 flex flex-col min-w-0 bg-[#f4f6f8]">
-        <Topbar />
-        <div className="flex-1 p-8 overflow-y-auto">
-          {/* Page header */}
-          <div className="page-header animate-fadeIn">
-            <div>
-              <div className="page-header-eyebrow">
-                Stock e inventario
-              </div>
-              <p className="page-header-sub">Control de insumos y materiales de la finca</p>
-            </div>
-            <button className="btn-primary" onClick={() => { setProductoEditando(null); setModalAbierto(true); }}>
-              + Agregar producto
-            </button>
+    <AppShell>
+      {/* Page header */}
+      <div className="page-header animate-fadeIn">
+        <div>
+          <div className="page-header-eyebrow">
+            Stock e inventario
           </div>
-
-          {loading ? (
-            <div className="text-center py-8">
-              <p className="text-gray-500">Cargando productos...</p>
-            </div>
-          ) : error ? (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
-              <p>{error}</p>
-              <p className="text-sm mt-1">Mostrando datos de ejemplo. Verifica que el backend esté corriendo en http://localhost:3000</p>
-            </div>
-          ) : (
-            <>
-              <AlertaBanner productos={productos} />
-
-              <InventarioTabla
-                productos={productos}
-                onEntrada={handleEntrada}
-                onSalida={handleSalida}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            </>
-          )}
-
-          {/* Modal agregar / editar */}
-          <ProductoModal
-            abierto={modalAbierto}
-            productoEditar={productoEditando}
-            onGuardar={handleGuardar}
-            onCerrar={handleCerrarModal}
-          />
+          <p className="page-header-sub">Control de insumos y materiales de la finca</p>
         </div>
+        <button className="btn-primary" onClick={() => { setProductoEditando(null); setModalAbierto(true); }}>
+          + Agregar producto
+        </button>
       </div>
-    </div>
+
+      {loading ? (
+        <div className="text-center py-8">
+          <p className="text-gray-500">Cargando productos...</p>
+        </div>
+      ) : error ? (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+          <p>{error}</p>
+          <p className="text-sm mt-1">Mostrando datos de ejemplo. Verifica que el backend esté corriendo en http://localhost:3000</p>
+        </div>
+      ) : (
+        <>
+          <AlertaBanner productos={productos} />
+
+          <InventarioTabla
+            productos={productos}
+            onEntrada={handleEntrada}
+            onSalida={handleSalida}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        </>
+      )}
+
+      {/* Modal agregar / editar */}
+      <ProductoModal
+        abierto={modalAbierto}
+        productoEditar={productoEditando}
+        onGuardar={handleGuardar}
+        onCerrar={handleCerrarModal}
+      />
+    </AppShell>
   );
 }
 

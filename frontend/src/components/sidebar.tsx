@@ -15,31 +15,58 @@ import {
   Users,
   Settings,
   LogOut,
-  ChevronRight,
   ChevronDown,
   Leaf
 } from 'lucide-react';
 
 type HijoMenu = { name: string; icon: LucideIcon; ruta: string };
 
-type MenuItem =
-  | { divider: true }
-  | { name: string; icon: LucideIcon; hasSubmenu?: boolean; ruta?: string; hijos?: HijoMenu[] };
+type ItemMenu = { name: string; icon: LucideIcon; ruta?: string; hijos?: HijoMenu[] };
 
-/** Rutas del hash que abren cada módulo del menú. */
-const RUTAS_MENU: Record<string, string> = {
-  Inicio: 'inicio',
-  Perfil: 'perfil',
-  Stock: 'inventario',
-  Fitosanidad: 'fitosanidad',
-  Usuarios: 'usuarios',
-};
+type MenuItem = { divider: true } | ItemMenu;
 
-/** Ítem del menú que corresponde a la ruta actual (Stock por defecto). */
-const itemDesdeRuta = () => {
-  const ruta = window.location.hash.replace(/^#/, '');
-  return Object.keys(RUTAS_MENU).find((item) => RUTAS_MENU[item] === ruta) ?? 'Stock';
-};
+/**
+ * Solo los ítems con `ruta` (o con hijos que la tengan) abren una pantalla.
+ * Los demás se muestran deshabilitados con el aviso "Próximamente".
+ */
+const MENU: MenuItem[] = [
+  { name: 'Inicio', icon: Home, ruta: 'inicio' },
+  { name: 'Cultivos', icon: Sprout },
+  { name: 'Lotes', icon: Map },
+  { divider: true },
+  { name: 'Fitosanidad', icon: Bug, ruta: 'fitosanidad' },
+  { divider: true },
+  { name: 'Stock', icon: Package, ruta: 'inventario' },
+  { name: 'Ventas', icon: DollarSign },
+  { name: 'IoT / Sensores', icon: Wifi },
+  { divider: true },
+  { name: 'Administración', icon: GraduationCap },
+  { divider: true },
+  { name: 'Estadísticas', icon: BarChart3 },
+  {
+    name: 'Configuración',
+    icon: Settings,
+    hijos: [
+      { name: 'Perfil', icon: User, ruta: 'perfil' },
+      { name: 'Usuarios', icon: Users, ruta: 'usuarios' },
+    ],
+  },
+];
+
+/** Ruta del hash → nombre del ítem (o de la pantalla hija) que la representa. */
+const NOMBRE_POR_RUTA: Record<string, string> = (() => {
+  const mapa: Record<string, string> = {};
+  for (const item of MENU) {
+    if ('divider' in item) continue;
+    if (item.ruta) mapa[item.ruta] = item.name;
+    for (const hijo of item.hijos ?? []) mapa[hijo.ruta] = hijo.name;
+  }
+  return mapa;
+})();
+
+/** Ítem activo según la ruta real. Sin ruta reconocida no se resalta nada. */
+const itemDesdeRuta = (): string | null =>
+  NOMBRE_POR_RUTA[window.location.hash.replace(/^#/, '')] ?? null;
 
 /* ── Paleta del sidebar (medida desde el diseño) ───────────── */
 const BG = 'bg-[#1a3028]';           // fondo
@@ -49,45 +76,22 @@ const DIVIDER = 'bg-[#31453e]';      // separadores
 const ACCENT = 'bg-[#22c55e]';       // barra e icono de marca
 const TEXT = 'text-[#d6dad8]';       // texto / iconos inactivos
 const MUTED = 'text-[#7d8c86]';      // subtítulo del logo
+const DISABLED = 'text-[#788581]';   // ítems sin pantalla todavía
 
 /** Clases compartidas por el aside de escritorio y el drawer móvil. */
 const ASIDE_BASE = `w-[220px] flex-shrink-0 flex flex-col ${BG} ${TEXT} select-none font-sans`;
 
 interface ContenidoProps {
-  activeItem: string;
-  onSeleccionar: (item: Extract<MenuItem, { name: string }>) => void;
+  activeItem: string | null;
+  onSeleccionar: (item: ItemMenu) => void;
   onCerrarSesion: () => void;
 }
 
 /** Contenido interno del menú, idéntico en escritorio y en el drawer. */
 function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoProps) {
-  const menuItems: MenuItem[] = [
-    { name: 'Inicio', icon: Home, ruta: 'inicio' },
-    { name: 'Cultivos', icon: Sprout },
-    { name: 'Lotes', icon: Map },
-    { divider: true },
-    { name: 'Fitosanidad', icon: Bug, ruta: 'fitosanidad' },
-    { divider: true },
-    { name: 'Stock', icon: Package, ruta: 'inventario' },
-    { name: 'Ventas', icon: DollarSign },
-    { name: 'IoT / Sensores', icon: Wifi },
-    { divider: true },
-    { name: 'Administración', icon: GraduationCap, hasSubmenu: true },
-    { divider: true },
-    { name: 'Estadísticas', icon: BarChart3 },
-    {
-      name: 'Configuración',
-      icon: Settings,
-      hijos: [
-        { name: 'Perfil', icon: User, ruta: 'perfil' },
-        { name: 'Usuarios', icon: Users, ruta: 'usuarios' },
-      ],
-    },
-  ];
-
   // El grupo arranca abierto si la ruta actual es una de sus pantallas.
   const [configAbierta, setConfigAbierta] = useState(
-    () => menuItems.some((item) => 'hijos' in item && item.hijos?.some((hijo) => hijo.name === activeItem)),
+    () => MENU.some((item) => 'hijos' in item && item.hijos?.some((hijo) => hijo.name === activeItem)),
   );
 
   return (
@@ -111,28 +115,38 @@ function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoP
 
         {/* Opciones de menú */}
         <nav className="flex flex-col gap-px px-[5px] pt-[10px] pb-[10px] flex-1">
-          {menuItems.map((item, index) => {
+          {MENU.map((item, index) => {
             if ('divider' in item) {
               return <div key={index} className={`h-px ${DIVIDER} my-[5px] mx-[5px]`} />;
             }
 
             const Icon = item.icon;
             const hijos = item.hijos ?? [];
+            const esGrupo = hijos.length > 0;
+            const disponible = esGrupo || Boolean(item.ruta);
             // Un grupo nunca se marca activo: el resaltado va en la pantalla elegida.
-            const isActive = hijos.length === 0 && activeItem === item.name;
-            const abierto = hijos.length > 0 && configAbierta;
+            const isActive = !esGrupo && activeItem === item.name;
+            const abierto = esGrupo && configAbierta;
 
             return (
               <div key={item.name}>
                 <button
                   type="button"
-                  onClick={() => (hijos.length > 0 ? setConfigAbierta(!configAbierta) : onSeleccionar(item))}
+                  onClick={() => {
+                    if (!disponible) return;
+                    if (esGrupo) setConfigAbierta(!configAbierta);
+                    else onSeleccionar(item);
+                  }}
                   aria-current={isActive ? 'page' : undefined}
-                  aria-expanded={hijos.length > 0 ? abierto : undefined}
+                  aria-expanded={esGrupo ? abierto : undefined}
+                  aria-disabled={disponible ? undefined : true}
+                  title={disponible ? undefined : 'Próximamente'}
                   className={`relative w-full h-[39px] flex items-center pl-[15px] pr-[15px] rounded-[8px] text-[14px] text-left transition-colors ${
                     isActive
                       ? `${ACTIVE_BG} text-white font-semibold`
-                      : `${TEXT} font-medium ${HOVER_BG} hover:text-white`
+                      : disponible
+                        ? `${TEXT} font-medium ${HOVER_BG} hover:text-white`
+                        : `${DISABLED} font-medium cursor-not-allowed`
                   }`}
                 >
                   {isActive && (
@@ -142,7 +156,7 @@ function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoP
                   <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.9} />
                   <span className="ml-[11px] truncate">{item.name}</span>
 
-                  {hijos.length > 0 ? (
+                  {esGrupo ? (
                     <ChevronDown
                       className={`w-[16px] h-[16px] ml-auto shrink-0 text-[#788581] transition-transform duration-200 ${
                         abierto ? '' : '-rotate-90'
@@ -150,8 +164,10 @@ function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoP
                       strokeWidth={2}
                     />
                   ) : (
-                    item.hasSubmenu && (
-                      <ChevronRight className="w-[16px] h-[16px] ml-auto shrink-0 text-[#788581]" strokeWidth={2} />
+                    !disponible && (
+                      <span className="ml-auto shrink-0 text-[10px] uppercase tracking-[0.04em] text-[#6f827b]">
+                        Pronto
+                      </span>
                     )
                   )}
                 </button>
@@ -211,7 +227,7 @@ interface BarraLateralProps {
 }
 
 export default function BarraLateral({ abierta = false, onCerrar }: BarraLateralProps) {
-  const [activeItem, setActiveItem] = useState<string>(itemDesdeRuta);
+  const [activeItem, setActiveItem] = useState<string | null>(itemDesdeRuta);
   const drawerRef = useRef<HTMLElement>(null);
 
   // Mantiene resaltado el ítem correcto al navegar con el hash.
@@ -231,9 +247,11 @@ export default function BarraLateral({ abierta = false, onCerrar }: BarraLateral
     window.location.hash = 'login';
   };
 
-  const seleccionar = (item: Extract<MenuItem, { name: string }>) => {
-    setActiveItem(item.name);
-    if (item.ruta) window.location.hash = item.ruta;
+  const seleccionar = (item: ItemMenu) => {
+    // Sin ruta no hay navegación: el resaltado se deriva del hash real.
+    if (!item.ruta) return;
+    window.location.hash = item.ruta;
+    setActiveItem(itemDesdeRuta());
     // En móvil el menú se cierra al elegir una opción.
     onCerrar?.();
   };

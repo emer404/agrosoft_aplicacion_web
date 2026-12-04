@@ -16,12 +16,15 @@ import {
   Settings,
   LogOut,
   ChevronRight,
+  ChevronDown,
   Leaf
 } from 'lucide-react';
 
+type HijoMenu = { name: string; icon: LucideIcon; ruta: string };
+
 type MenuItem =
   | { divider: true }
-  | { name: string; icon: LucideIcon; hasSubmenu?: boolean; ruta?: string };
+  | { name: string; icon: LucideIcon; hasSubmenu?: boolean; ruta?: string; hijos?: HijoMenu[] };
 
 /** Rutas del hash que abren cada módulo del menú. */
 const RUTAS_MENU: Record<string, string> = {
@@ -60,7 +63,6 @@ interface ContenidoProps {
 function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoProps) {
   const menuItems: MenuItem[] = [
     { name: 'Inicio', icon: Home, ruta: 'inicio' },
-    { name: 'Perfil', icon: User, ruta: 'perfil' },
     { name: 'Cultivos', icon: Sprout },
     { name: 'Lotes', icon: Map },
     { divider: true },
@@ -73,9 +75,20 @@ function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoP
     { name: 'Administración', icon: GraduationCap, hasSubmenu: true },
     { divider: true },
     { name: 'Estadísticas', icon: BarChart3 },
-    { name: 'Usuarios', icon: Users, ruta: 'usuarios' },
-    { name: 'Configuración', icon: Settings },
+    {
+      name: 'Configuración',
+      icon: Settings,
+      hijos: [
+        { name: 'Perfil', icon: User, ruta: 'perfil' },
+        { name: 'Usuarios', icon: Users, ruta: 'usuarios' },
+      ],
+    },
   ];
+
+  // El grupo arranca abierto si la ruta actual es una de sus pantallas.
+  const [configAbierta, setConfigAbierta] = useState(
+    () => menuItems.some((item) => 'hijos' in item && item.hijos?.some((hijo) => hijo.name === activeItem)),
+  );
 
   return (
     <>
@@ -104,31 +117,72 @@ function ContenidoMenu({ activeItem, onSeleccionar, onCerrarSesion }: ContenidoP
             }
 
             const Icon = item.icon;
-            const isActive = activeItem === item.name;
+            const hijos = item.hijos ?? [];
+            // Un grupo nunca se marca activo: el resaltado va en la pantalla elegida.
+            const isActive = hijos.length === 0 && activeItem === item.name;
+            const abierto = hijos.length > 0 && configAbierta;
 
             return (
-              <button
-                key={item.name}
-                type="button"
-                onClick={() => onSeleccionar(item)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative w-full h-[39px] flex items-center pl-[15px] pr-[15px] rounded-[8px] text-[14px] text-left transition-colors ${
-                  isActive
-                    ? `${ACTIVE_BG} text-white font-semibold`
-                    : `${TEXT} font-medium ${HOVER_BG} hover:text-white`
-                }`}
-              >
-                {isActive && (
-                  <span className={`absolute -left-[3px] top-1/2 -translate-y-1/2 w-[3px] h-[31px] rounded-full ${ACCENT}`} />
-                )}
+              <div key={item.name}>
+                <button
+                  type="button"
+                  onClick={() => (hijos.length > 0 ? setConfigAbierta(!configAbierta) : onSeleccionar(item))}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-expanded={hijos.length > 0 ? abierto : undefined}
+                  className={`relative w-full h-[39px] flex items-center pl-[15px] pr-[15px] rounded-[8px] text-[14px] text-left transition-colors ${
+                    isActive
+                      ? `${ACTIVE_BG} text-white font-semibold`
+                      : `${TEXT} font-medium ${HOVER_BG} hover:text-white`
+                  }`}
+                >
+                  {isActive && (
+                    <span className={`absolute -left-[3px] top-1/2 -translate-y-1/2 w-[3px] h-[31px] rounded-full ${ACCENT}`} />
+                  )}
 
-                <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.9} />
-                <span className="ml-[11px] truncate">{item.name}</span>
+                  <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.9} />
+                  <span className="ml-[11px] truncate">{item.name}</span>
 
-                {item.hasSubmenu && (
-                  <ChevronRight className="w-[16px] h-[16px] ml-auto shrink-0 text-[#788581]" strokeWidth={2} />
+                  {hijos.length > 0 ? (
+                    <ChevronDown
+                      className={`w-[16px] h-[16px] ml-auto shrink-0 text-[#788581] transition-transform duration-200 ${
+                        abierto ? '' : '-rotate-90'
+                      }`}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    item.hasSubmenu && (
+                      <ChevronRight className="w-[16px] h-[16px] ml-auto shrink-0 text-[#788581]" strokeWidth={2} />
+                    )
+                  )}
+                </button>
+
+                {/* Pantallas del grupo */}
+                {abierto && (
+                  <div className="mt-px flex flex-col gap-px">
+                    {hijos.map((hijo) => {
+                      const IconoHijo = hijo.icon;
+                      const hijoActivo = activeItem === hijo.name;
+
+                      return (
+                        <button
+                          key={hijo.name}
+                          type="button"
+                          onClick={() => onSeleccionar(hijo)}
+                          aria-current={hijoActivo ? 'page' : undefined}
+                          className={`relative w-full h-[39px] flex items-center pl-[38px] pr-[15px] rounded-[8px] text-[14px] text-left transition-colors ${
+                            hijoActivo
+                              ? `${ACTIVE_BG} text-white font-semibold`
+                              : `${TEXT} font-medium ${HOVER_BG} hover:text-white`
+                          }`}
+                        >
+                          <IconoHijo className="w-[16px] h-[16px] shrink-0" strokeWidth={1.9} />
+                          <span className="ml-[11px] truncate">{hijo.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </nav>

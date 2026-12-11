@@ -17,6 +17,7 @@ export class EmailCodeTypeOrmRepository implements EmailCodeRepository {
     const ormEntity = this.repository.create({
       ...(emailCode.id != null && { id: emailCode.id }),
       usuarioId: emailCode.usuarioId,
+      correo: emailCode.correo,
       codigo: emailCode.codigo,
       tipo: emailCode.tipo,
       expiresAt: emailCode.expiresAt,
@@ -47,9 +48,14 @@ export class EmailCodeTypeOrmRepository implements EmailCodeRepository {
   async findByUsuarioIdAndTipo(
     usuarioId: number,
     tipo: TipoEmailCode,
+    correo?: string,
   ): Promise<EmailCode | null> {
     const entity = await this.repository.findOne({
-      where: { usuarioId, tipo },
+      where: {
+        usuarioId,
+        tipo,
+        ...(correo ? { correo: correo.trim().toLowerCase() } : {}),
+      },
       order: { createdAt: 'DESC' },
     });
 
@@ -60,6 +66,7 @@ export class EmailCodeTypeOrmRepository implements EmailCodeRepository {
     return new EmailCode(
       entity.id,
       entity.usuarioId,
+      entity.correo,
       entity.codigo,
       entity.tipo as EmailCode['tipo'],
       entity.expiresAt,

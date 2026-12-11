@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, NotFoundException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, NotFoundException } from '@nestjs/common';
 import { CreateActividadHerramientaUseCase } from '../../../application/use-cases/create-actividad-herramienta.use-case';
 import { GetActividadHerramientaUseCase } from '../../../application/use-cases/get-actividad-herramienta.use-case';
 import { SaveActividadHerramientaUseCase } from '../../../application/use-cases/save-actividad-herramienta.use-case';
 import { DeleteActividadHerramientaUseCase } from '../../../application/use-cases/delete-actividad-herramienta.use-case';
 import { CreateActividadHerramientaDto } from './dto/create-actividad-herramienta.dto';
 import { SaveActividadHerramientaDto } from './dto/save-actividad-herramienta.dto';
+import { paginar } from '../../../../shared/http/pagination';
 
 @Controller('actividades-herramientas')
 export class ActividadesHerramientasController {
@@ -22,9 +23,26 @@ export class ActividadesHerramientasController {
   }
 
   @Get()
-  async findAll() {
+  async findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     const results = await this.getUseCase.findAll();
-    return results.map((r) => r.toPrimitives());
+    return paginar(
+      results.map((r) => r.toPrimitives()),
+      page,
+      limit,
+    );
+  }
+
+  @Get('actividad/:actividadId')
+  async findByActividad(
+    @Param('actividadId', ParseIntPipe) actividadId: number,
+  ) {
+    const results = await this.getUseCase.findAll();
+    return results
+      .map((r) => r.toPrimitives())
+      .filter((r) => r.id_actividad === actividadId);
   }
 
   @Get(':id')

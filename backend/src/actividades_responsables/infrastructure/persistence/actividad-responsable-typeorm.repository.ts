@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ActividadOrmEntity } from '../../../actividades/infrastructure/persistence/actividad.orm-entity';
+import { UsuarioOrmEntity } from '../../../usuarios/infrastructure/persistence/usuario.orm-entity';
 import { ActividadResponsableDomain, ActividadResponsableProps } from '../../domain/entities/actividad-responsable.entity';
 import type {
   ActividadResponsableRepositoryPort,
@@ -16,7 +18,9 @@ export class TypeOrmActividadResponsableRepository implements ActividadResponsab
   ) {}
 
   async create(responsable: ActividadResponsableDomain): Promise<ActividadResponsableDomain> {
-    const entity = this.repository.create(this.toPersistence(responsable.toPrimitives()));
+    const props = responsable.toPrimitives();
+    await this.validarRelaciones(props.id_actividad, props.id_usuario);
+    const entity = this.repository.create(this.toPersistence(props));
     const saved = await this.repository.save(entity);
     return this.toDomain(saved);
   }
@@ -37,6 +41,7 @@ export class TypeOrmActividadResponsableRepository implements ActividadResponsab
   async update(id: number, data: ActividadResponsableUpdate): Promise<ActividadResponsableDomain | null> {
     const existing = await this.repository.findOneBy({ id_actividad_responsable: id });
     if (!existing) return null;
+    await this.validarRelaciones(data.id_actividad, data.id_usuario);
     await this.repository.update({ id_actividad_responsable: id }, data);
     return this.findById(id);
   }
@@ -44,6 +49,36 @@ export class TypeOrmActividadResponsableRepository implements ActividadResponsab
   async delete(id: number): Promise<boolean> {
     const result = await this.repository.delete({ id_actividad_responsable: id });
     return Boolean(result.affected);
+  }
+
+  /**
+   * Valida que la actividad y el usuario referenciados existan antes de
+   * insertar/actualizar, para no depender de las violaciones de FK (500).
+   * Los usuarios con deleted_at no cuentan como existentes.
+   */
+  private async validarRelaciones(
+    idActividad?: number,
+    idUsuario?: number,
+  ): Promise<void> {
+    if (idActividad !== undefined) {
+      const actividad = await this.repository.manager.findOne(ActividadOrmEntity, {
+        where: { id_actividad: idActividad },
+        select: { id_actividad: true },
+      });
+      if (!actividad) {
+        throw new BadRequestException(`La actividad ${idActividad} no existe.`);
+      }
+    }
+
+    if (idUsuario !== undefined) {
+      const usuario = await this.repository.manager.findOne(UsuarioOrmEntity, {
+        where: { id: idUsuario },
+        select: { id: true },
+      });
+      if (!usuario) {
+        throw new BadRequestException(`El usuario ${idUsuario} no existe.`);
+      }
+    }
   }
 
   private toPersistence(props: ActividadResponsableProps): Partial<ActividadResponsableOrmEntity> {

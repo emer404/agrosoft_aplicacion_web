@@ -1,10 +1,31 @@
-import { useMemo, useState } from 'react';
-import { Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Mail,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { obtenerUsuario } from '../api/login/sesion';
-import { crearUsuario } from '../api/usuarios/usuariosMutations';
-import { nombreRol } from '../api/usuarios/usuariosTypes';
-import type { FilaUsuario } from '../api/usuarios/usuariosTypes';
+import {
+  actualizarUsuario,
+  crearUsuario,
+  eliminarUsuario,
+} from '../api/usuarios/usuariosMutations';
+import { getUsuarios } from '../api/usuarios/usuariosQueries';
+import {
+  estadoFila,
+  nombreRol,
+  ROL_POR_ID,
+} from '../api/usuarios/usuariosTypes';
+import type {
+  ActualizarUsuarioDto,
+  EstadoFila,
+  FilaUsuario,
+} from '../api/usuarios/usuariosTypes';
 import { mostrarToast } from '../components/toastStore';
 
 /* ── Utilidades ───────────────────────────────────────────── */
@@ -20,8 +41,41 @@ const mensajeDeError = (error: unknown): string => {
   return typeof mensaje === 'string' ? mensaje : '';
 };
 
+/** Código HTTP de un error de Axios (0 si no es una respuesta del backend). */
+const estadoDeError = (error: unknown): number =>
+  (error as { response?: { status?: number } })?.response?.status ?? 0;
+
+/** Error de carga del listado, con un mensaje entendible para el 403. */
+const mensajeDeCarga = (error: unknown): string =>
+  estadoDeError(error) === 403
+    ? 'Solo un administrador puede ver el listado de usuarios.'
+    : mensajeDeError(error) || 'No se pudo cargar el listado de usuarios.';
+
 const iniciales = (nombre: string, apellido: string) =>
   `${nombre.charAt(0)}${apellido.charAt(0)}`.toUpperCase() || '?';
+
+const formatearFecha = (iso: string | null): string => {
+  if (!iso) return '—';
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return fecha.toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
+
+const ETIQUETA_ESTADO: Record<EstadoFila, string> = {
+  ACTIVO: 'Activo',
+  INACTIVO: 'Inactivo',
+  PENDIENTE: 'Pendiente',
+};
+
+const CLASE_ESTADO: Record<EstadoFila, string> = {
+  ACTIVO: 'badge-disponible',
+  INACTIVO: 'badge-agotado',
+  PENDIENTE: 'badge-bajo',
+};
 
 /* ── Modal de alta / edición ──────────────────────────────── */
 interface FormUsuario {
@@ -29,23 +83,27 @@ interface FormUsuario {
   apellido: string;
   correo: string;
   password: string;
+  rolId: number;
+  estado: 'ACTIVO' | 'INACTIVO';
 }
+
+/** Roles asignables, en el orden con el que se sembraron en la BD. */
+const ROLES_ASIGNABLES = Object.entries(ROL_POR_ID).map(([id, nombre]) => ({
+  id: Number(id),
+  nombre,
+}));
+
+const ROL_POR_DEFECTO = 2;
 
 type ErroresUsuario = Partial<Record<keyof FormUsuario, string>>;
 
 interface ModalUsuarioProps {
   filaEditar: FilaUsuario | null;
-  onCreado: (fila: FilaUsuario) => void;
-  onEditado: (fila: FilaUsuario) => void;
+  onGuardado: () => void;
   onCerrar: () => void;
 }
 
-function ModalUsuario({
-  filaEditar,
-  onCreado,
-  onEditado,
-  onCerrar,
-}: ModalUsuarioProps) {
+function ModalUsuario({ filaEditar, onGuardado, onCerrar }: ModalUsuarioProps) {
   const esEdicion = filaEditar !== null;
 
   const [form, setForm] = useState<FormUsuario>({
@@ -53,6 +111,8 @@ function ModalUsuario({
     apellido: filaEditar?.apellido ?? '',
     correo: filaEditar?.correo ?? '',
     password: '',
+    rolId: filaEditar?.rolId ?? ROL_POR_DEFECTO,
+    estado: filaEditar?.estado ?? 'ACTIVO',
   });
   const [errores, setErrores] = useState<ErroresUsuario>({});
   const [guardando, setGuardando] = useState(false);
@@ -77,38 +137,41 @@ function ModalUsuario({
     evento.preventDefault();
     if (!validar()) return;
 
-    // Edición: el backend aún no expone PATCH /usuarios, se resuelve localmente.
-    if (esEdicion && filaEditar) {
-      onEditado({
-        ...filaEditar,
-        nombre: form.nombre.trim(),
-        apellido: form.apellido.trim(),
-        correo: form.correo.trim(),
-      });
-      return;
-    }
-
     setGuardando(true);
     try {
-      const creado = await crearUsuario({
-        nombre: form.nombre.trim(),
-        apellido: form.apellido.trim(),
-        correo: form.correo.trim(),
-        password: form.password,
-      });
+      if (esEdicion && filaEditar) {
+        const cambios: ActualizarUsuarioDto = {
+          nombre: form.nombre.trim(),
+          apellido: form.apellido.trim(),
+          correo: form.correo.trim(),
+          rolId: form.rolId,
+          estado: form.estado,
+        };
 
-      onCreado({
-        id: creado?.id ?? Date.now(),
-        nombre: creado?.nombre ?? form.nombre.trim(),
-        apellido: creado?.apellido ?? form.apellido.trim(),
-        correo: creado?.correo ?? form.correo.trim(),
-        rolId: creado?.rolId ?? 2,
-        estado: 'ACTIVO',
-        ultimoAcceso: null,
-      });
+        await actualizarUsuario(filaEditar.id, cambios);
+        mostrarToast('Usuario actualizado');
+      } else {
+        await crearUsuario({
+          nombre: form.nombre.trim(),
+          apellido: form.apellido.trim(),
+          correo: form.correo.trim(),
+          password: form.password,
+          rolId: form.rolId,
+        });
+        mostrarToast(
+          `Usuario ${form.nombre.trim()} ${form.apellido.trim()} creado`,
+        );
+      }
+
+      onGuardado();
+      onCerrar();
     } catch (error) {
+      // 403: el backend solo admite el rol elegido si la sesión es de un
+      // administrador, así que el aviso corresponde al campo Rol.
+      const campo: keyof FormUsuario =
+        estadoDeError(error) === 403 ? 'rolId' : 'correo';
       setErrores({
-        correo: mensajeDeError(error) || 'No se pudo crear el usuario.',
+        [campo]: mensajeDeError(error) || 'No se pudo guardar el usuario.',
       });
     } finally {
       setGuardando(false);
@@ -183,6 +246,53 @@ function ModalUsuario({
               {errores.correo && <p className="form-error">{errores.correo}</p>}
             </div>
 
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor="u-rol">
+                  Rol
+                </label>
+                <select
+                  id="u-rol"
+                  className="form-input"
+                  value={form.rolId}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      rolId: Number(e.target.value),
+                    }))
+                  }
+                >
+                  {ROLES_ASIGNABLES.map((rol) => (
+                    <option key={rol.id} value={rol.id}>
+                      {rol.nombre}
+                    </option>
+                  ))}
+                </select>
+                {errores.rolId && (
+                  <p className="form-error">{errores.rolId}</p>
+                )}
+              </div>
+
+              {esEdicion && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="u-estado">
+                    Estado
+                  </label>
+                  <select
+                    id="u-estado"
+                    className="form-input"
+                    value={form.estado}
+                    onChange={(e) =>
+                      set('estado', e.target.value as 'ACTIVO' | 'INACTIVO')
+                    }
+                  >
+                    <option value="ACTIVO">Activo</option>
+                    <option value="INACTIVO">Inactivo</option>
+                  </select>
+                </div>
+              )}
+            </div>
+
             {!esEdicion && (
               <div className="form-group">
                 <label className="form-label" htmlFor="u-password">
@@ -199,17 +309,10 @@ function ModalUsuario({
                   <p className="form-error">{errores.password}</p>
                 )}
                 <p className="form-hint">
-                  Mínimo 8 caracteres. El backend asigna el rol del registro
-                  público (DEFAULT_ROL_ID).
+                  Mínimo 8 caracteres. La cuenta queda «Pendiente» hasta que se
+                  confirme el correo.
                 </p>
               </div>
-            )}
-
-            {esEdicion && (
-              <p className="form-hint">
-                El backend aún no expone PATCH /usuarios: los cambios se aplican
-                solo en esta pantalla.
-              </p>
             )}
           </div>
 
@@ -235,28 +338,48 @@ function ModalUsuario({
 export default function Usuarios() {
   const usuario = obtenerUsuario();
 
-  const [filas, setFilas] = useState<FilaUsuario[]>(() =>
-    usuario
-      ? [
-          {
-            id: usuario.id,
-            nombre: usuario.nombre,
-            apellido: usuario.apellido,
-            correo: usuario.correo,
-            rolId: usuario.rolId,
-            estado: 'ACTIVO',
-            ultimoAcceso: null,
-          },
-        ]
-      : [],
-  );
-
+  const [filas, setFilas] = useState<FilaUsuario[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState<
-    'todos' | 'ACTIVO' | 'INACTIVO'
-  >('todos');
+  const [filtroEstado, setFiltroEstado] = useState<'todos' | EstadoFila>(
+    'todos',
+  );
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaEditando, setFilaEditando] = useState<FilaUsuario | null>(null);
+  // Cambiar la versión vuelve a pedir el listado al backend.
+  const [version, setVersion] = useState(0);
+
+  /** GET /usuarios: la tabla siempre refleja la BD. */
+  useEffect(() => {
+    let vigente = true;
+
+    const traer = async () => {
+      try {
+        const datos = await getUsuarios();
+        if (!vigente) return;
+        setFilas(datos);
+        setErrorCarga('');
+      } catch (error) {
+        if (!vigente) return;
+        setErrorCarga(mensajeDeCarga(error));
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    };
+
+    void traer();
+
+    return () => {
+      vigente = false;
+    };
+  }, [version]);
+
+  /** Recarga manual (botón Actualizar y después de crear/editar/eliminar). */
+  const recargar = () => {
+    setCargando(true);
+    setVersion((v) => v + 1);
+  };
 
   const visibles = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -266,7 +389,7 @@ export default function Usuarios() {
         `${fila.nombre} ${fila.apellido}`.toLowerCase().includes(texto) ||
         fila.correo.toLowerCase().includes(texto);
       const coincideEstado =
-        filtroEstado === 'todos' || fila.estado === filtroEstado;
+        filtroEstado === 'todos' || estadoFila(fila) === filtroEstado;
       return coincideTexto && coincideEstado;
     });
   }, [filas, busqueda, filtroEstado]);
@@ -286,31 +409,32 @@ export default function Usuarios() {
     setFilaEditando(null);
   };
 
-  const agregar = (fila: FilaUsuario) => {
-    setFilas((prev) => [...prev, fila]);
-    mostrarToast(`Usuario ${fila.nombre} ${fila.apellido} creado`);
-    cerrarModal();
-  };
-
-  const actualizar = (fila: FilaUsuario) => {
-    setFilas((prev) => prev.map((f) => (f.id === fila.id ? fila : f)));
-    mostrarToast('Cambios aplicados en esta pantalla');
-    cerrarModal();
-  };
-
-  const eliminar = (fila: FilaUsuario) => {
+  const eliminar = async (fila: FilaUsuario) => {
     if (
-      window.confirm(
-        `¿Quitar a ${fila.nombre} ${fila.apellido} de la lista de esta pantalla?`,
+      !window.confirm(
+        `¿Eliminar la cuenta de ${fila.nombre} ${fila.apellido}? Dejará de aparecer en el listado y no podrá iniciar sesión.`,
       )
     ) {
-      setFilas((prev) => prev.filter((f) => f.id !== fila.id));
-      mostrarToast('Usuario quitado de la lista');
+      return;
+    }
+
+    try {
+      await eliminarUsuario(fila.id);
+      mostrarToast('Usuario eliminado');
+      recargar();
+    } catch (error) {
+      mostrarToast(
+        mensajeDeError(error) || 'No se pudo eliminar el usuario',
+      );
     }
   };
 
   return (
-    <AppShell placeholder="Buscar usuarios por nombre o correo...">
+    <AppShell
+      placeholder="Buscar usuario o correo..."
+      busqueda={busqueda}
+      onBuscar={setBusqueda}
+    >
       <div className="page-header animate-fadeIn">
         <div>
           <div className="page-header-eyebrow">
@@ -322,52 +446,52 @@ export default function Usuarios() {
           </p>
         </div>
 
-        <button type="button" className="btn-primary" onClick={abrirNuevo}>
-          <Plus className="w-4 h-4" strokeWidth={2.4} />
-          Nuevo usuario
-        </button>
-      </div>
-
-      <div className="alerta-banner animate-fadeIn mb-4">
-        <ShieldCheck
-          className="w-5 h-5 text-amber-600 mt-px shrink-0"
-          strokeWidth={2}
-        />
-        <div>
-          <p className="alerta-banner-title">Listado parcial</p>
-          <p className="alerta-banner-body">
-            El backend todavía no expone <strong>GET /usuarios</strong>. Aquí se
-            muestra tu cuenta y los usuarios creados desde esta pantalla en la
-            sesión actual.
-          </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={recargar}
+            disabled={cargando}
+            title="Recargar listado"
+          >
+            <RefreshCw
+              className={`w-4 h-4${cargando ? ' animate-spin' : ''}`}
+              strokeWidth={2.2}
+            />
+            Actualizar
+          </button>
+          <button type="button" className="btn-primary" onClick={abrirNuevo}>
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
+            Nuevo usuario
+          </button>
         </div>
       </div>
 
+      {errorCarga && (
+        <div className="alerta-banner animate-fadeIn mb-4">
+          <AlertCircle
+            className="w-5 h-5 text-red-600 mt-px shrink-0"
+            strokeWidth={2}
+          />
+          <div>
+            <p className="alerta-banner-title">No se pudo cargar el listado</p>
+            <p className="alerta-banner-body">{errorCarga}</p>
+          </div>
+        </div>
+      )}
+
       <div className="tabla-card animate-slideUp">
         <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3 border-b border-[#e8ecef]">
-          <div className="relative flex items-center w-full max-w-[320px]">
-            <Search
-              className="absolute left-3 w-4 h-4 text-[#94a3b8] pointer-events-none"
-              strokeWidth={2}
-            />
-            <input
-              type="search"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar usuario, correo..."
-              aria-label="Buscar usuario"
-              className="w-full h-[36px] pl-9 pr-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] text-[13px] text-[#1a1f2e] placeholder:text-[#94a3b8] outline-none focus:border-[#00692e] focus:bg-white transition-colors"
-            />
-          </div>
-
           <div className="flex items-center gap-3">
             <span className="text-[12.5px] text-[#94a3b8]">
-              {visibles.length} de {filas.length} usuarios
+              {cargando
+                ? 'Cargando usuarios…'
+                : `${visibles.length} de ${filas.length} usuarios`}
             </span>
             <select
               value={filtroEstado}
               onChange={(e) =>
-                setFiltroEstado(e.target.value as 'todos' | 'ACTIVO' | 'INACTIVO')
+                setFiltroEstado(e.target.value as 'todos' | EstadoFila)
               }
               aria-label="Filtrar por estado"
               className="h-[36px] px-3 rounded-lg border border-[#e2e8f0] bg-white text-[13px] text-[#475569] outline-none focus:border-[#00692e]"
@@ -375,6 +499,7 @@ export default function Usuarios() {
               <option value="todos">Todos los estados</option>
               <option value="ACTIVO">Activos</option>
               <option value="INACTIVO">Inactivos</option>
+              <option value="PENDIENTE">Pendientes de correo</option>
             </select>
           </div>
         </div>
@@ -392,80 +517,90 @@ export default function Usuarios() {
               </tr>
             </thead>
             <tbody>
-              {visibles.map((fila) => (
-                <tr key={fila.id}>
-                  <td>
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-[32px] h-[32px] rounded-[8px] bg-[#22c55e] text-white text-[11.5px] font-bold flex items-center justify-center shrink-0">
-                        {iniciales(fila.nombre, fila.apellido)}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block td-nombre truncate">
-                          {fila.nombre} {fila.apellido}
+              {visibles.map((fila) => {
+                const estado = estadoFila(fila);
+                const esMiCuenta = fila.id === usuario?.id;
+
+                return (
+                  <tr key={fila.id}>
+                    <td>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-[32px] h-[32px] rounded-[8px] bg-[#00692e] text-white text-[11.5px] font-bold flex items-center justify-center shrink-0">
+                          {iniciales(fila.nombre, fila.apellido)}
                         </span>
-                        <span className="block text-[11.5px] text-[#94a3b8]">
-                          {fila.id === usuario?.id ? 'Tu cuenta' : `#${fila.id}`}
+                        <span className="min-w-0">
+                          <span className="block td-nombre truncate">
+                            {fila.nombre} {fila.apellido}
+                          </span>
+                          <span className="block text-[11.5px] text-[#94a3b8]">
+                            {esMiCuenta ? 'Tu cuenta' : `#${fila.id}`}
+                          </span>
                         </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="inline-flex items-center gap-1.5 td-unit">
+                        <Mail className="w-3.5 h-3.5" strokeWidth={2} />
+                        {fila.correo}
                       </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="inline-flex items-center gap-1.5 td-unit">
-                      <Mail className="w-3.5 h-3.5" strokeWidth={2} />
-                      {fila.correo}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="badge-cat">{nombreRol(fila.rolId)}</span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge-estado ${
-                        fila.estado === 'ACTIVO'
-                          ? 'badge-disponible'
-                          : 'badge-agotado'
-                      }`}
-                    >
-                      <span className="badge-dot" />
-                      {fila.estado === 'ACTIVO' ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </td>
-                  <td className="td-unit">
-                    {fila.ultimoAcceso ??
-                      (fila.id === usuario?.id ? 'Sesión actual' : '—')}
-                  </td>
-                  <td>
-                    <div className="acciones-group">
-                      <button
-                        className="btn-icon btn-icon-edit"
-                        onClick={() => abrirEdicion(fila)}
-                        title="Editar"
-                        aria-label={`Editar ${fila.nombre} ${fila.apellido}`}
+                    </td>
+                    <td>
+                      <span className="badge-cat">{nombreRol(fila.rolId)}</span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge-estado ${CLASE_ESTADO[estado]}`}
+                        title={
+                          estado === 'PENDIENTE'
+                            ? 'Debe confirmar su correo electrónico para iniciar sesión'
+                            : undefined
+                        }
                       >
-                        <Pencil className="w-[13px] h-[13px]" strokeWidth={2} />
-                      </button>
-                      <button
-                        className="btn-icon btn-icon-delete"
-                        onClick={() => eliminar(fila)}
-                        title="Quitar de la lista"
-                        aria-label={`Quitar a ${fila.nombre} ${fila.apellido}`}
-                      >
-                        <Trash2 className="w-[13px] h-[13px]" strokeWidth={2} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <span className="badge-dot" />
+                        {ETIQUETA_ESTADO[estado]}
+                      </span>
+                    </td>
+                    <td className="td-unit">{formatearFecha(fila.lastLoginAt)}</td>
+                    <td>
+                      <div className="acciones-group">
+                        <button
+                          className="btn-icon btn-icon-edit"
+                          onClick={() => abrirEdicion(fila)}
+                          title="Editar"
+                          aria-label={`Editar ${fila.nombre} ${fila.apellido}`}
+                        >
+                          <Pencil className="w-[13px] h-[13px]" strokeWidth={2} />
+                        </button>
+                        <button
+                          className="btn-icon btn-icon-delete disabled:opacity-40 disabled:cursor-not-allowed"
+                          onClick={() => void eliminar(fila)}
+                          disabled={esMiCuenta}
+                          title={
+                            esMiCuenta
+                              ? 'No puedes eliminar tu propia cuenta'
+                              : 'Eliminar usuario'
+                          }
+                          aria-label={`Eliminar a ${fila.nombre} ${fila.apellido}`}
+                        >
+                          <Trash2 className="w-[13px] h-[13px]" strokeWidth={2} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 
-          {visibles.length === 0 && (
+          {visibles.length === 0 && !cargando && (
             <div className="tabla-empty">
               <p className="tabla-empty-icon">👥</p>
               <p>
                 {filas.length === 0
-                  ? 'Aún no hay usuarios en esta lista'
-                  : 'Ningún usuario coincide con la búsqueda'}
+                  ? 'Aún no hay usuarios registrados'
+                  : busqueda.trim()
+                    ? `Sin resultados para «${busqueda.trim()}»`
+                    : 'Ningún usuario coincide con los filtros'}
               </p>
             </div>
           )}
@@ -476,8 +611,7 @@ export default function Usuarios() {
         <ModalUsuario
           key={filaEditando?.id ?? 'nuevo'}
           filaEditar={filaEditando}
-          onCreado={agregar}
-          onEditado={actualizar}
+          onGuardado={recargar}
           onCerrar={cerrarModal}
         />
       )}

@@ -5,7 +5,6 @@ import {
   Leaf,
   Pencil,
   Plus,
-  Search,
   Sprout,
   Trash2,
   Virus,
@@ -308,7 +307,11 @@ function Fitosanidad() {
   };
 
   return (
-    <AppShell>
+    <AppShell
+      placeholder={`Buscar ${pestana.plural} o cultivo...`}
+      busqueda={busqueda}
+      onBuscar={setBusqueda}
+    >
       {/* Encabezado */}
       <div className="page-header animate-fadeIn">
         <div>
@@ -392,21 +395,6 @@ function Fitosanidad() {
       <div className="tabla-card animate-slideUp">
         {/* Barra de herramientas */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3 border-b border-[#e8ecef]">
-          <div className="relative flex items-center w-full max-w-[320px]">
-            <Search
-              className="absolute left-3 w-4 h-4 text-[#94a3b8] pointer-events-none"
-              strokeWidth={2}
-            />
-            <input
-              type="search"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder={`Buscar ${pestana.plural}, cultivo...`}
-              aria-label={`Buscar ${pestana.plural}`}
-              className="w-full h-[36px] pl-9 pr-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] text-[13px] text-[#1a1f2e] placeholder:text-[#94a3b8] outline-none focus:border-[#00692e] focus:bg-white transition-colors"
-            />
-          </div>
-
           <div className="flex items-center gap-3">
             <span className="text-[12.5px] text-[#94a3b8]">
               {visibles.length} de {registros.length} registros
@@ -511,7 +499,9 @@ function Fitosanidad() {
               <p>
                 {registros.length === 0
                   ? `Aún no hay ${pestana.plural} registradas`
-                  : `Ningún registro coincide con la búsqueda`}
+                  : busqueda.trim()
+                    ? `Sin resultados para «${busqueda.trim()}»`
+                    : 'Ningún registro coincide con los filtros'}
               </p>
             </div>
           )}

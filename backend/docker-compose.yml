@@ -1,23 +1,45 @@
-version: '3.8'
+# Base de datos de desarrollo de AGROSOFT.
+#
+# Todos los integrantes deben levantar este mismo servicio, desde esta misma
+# carpeta, para que el contenedor y el volumen tengan el mismo nombre en todos
+# los equipos:
+#
+#   cd backend && docker compose up -d
+#
+# Los valores se leen del .env de backend/ (o de los defaults de aqui, que son
+# los compartidos por el equipo). Al crear el volumen por primera vez, Postgres
+# ejecuta db/schema.sql y db/seed.sql automaticamente.
+name: agrosoft
 
 services:
   postgres:
     image: postgres:16
-    container_name: ${POSTGRES_CONTAINER_NAME:-agrosoft-postgres}
+    container_name: ${POSTGRES_CONTAINER_NAME:-postgres_agrosoft}
     restart: always
     environment:
       POSTGRES_USER: ${DB_USERNAME:-agrosoft}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-agrosoft123}
       POSTGRES_DB: ${DB_NAME:-db_agrosoft}
+      # Misma zona horaria para todos: evita diferencias en createdAt/updatedAt.
+      TZ: America/Bogota
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Solo se ejecutan si el volumen esta vacio (primer arranque).
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-agrosoft}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USERNAME:-agrosoft} -d ${DB_NAME:-db_agrosoft}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
+  # Nombre fijo: no depende del nombre de la carpeta donde se clono el repo.
   postgres_data:
+    name: agrosoft_postgres_data

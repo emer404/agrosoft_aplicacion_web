@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { isAxiosError } from 'axios'
 import { Mail } from 'lucide-react'
 import Disenoacceso from '../../components/Disenoacceso'
 import { solicitarCodigo } from '../../api/login/emailCodeQueries'
+import { mensajeError } from '../../utils/mensajeError'
 import { CORREO_RECUPERACION_KEY } from './VerificarCodigo'
-
-const labelClass = 'block mb-2 text-base font-semibold text-[#686a6e]'
-const inputClass =
-  'w-full pl-12 pr-4 py-4 border border-gray-300 rounded-lg bg-gray-50/60 text-lg text-gray-800 placeholder:text-base placeholder:text-gray-400 transition focus:bg-white focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
-const iconClass = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400 pointer-events-none'
+import {
+  iconClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from '../../components/formStyles'
 
 const RecuperarContrasena = () => {
   const [email, setEmail] = useState('')
@@ -25,16 +26,7 @@ const RecuperarContrasena = () => {
       sessionStorage.setItem(CORREO_RECUPERACION_KEY, email.trim())
       window.location.hash = 'verificar-codigo'
     } catch (err) {
-      if (isAxiosError(err) && err.response) {
-        const mensaje = (err.response.data as { message?: string | string[] })?.message
-        setError(
-          Array.isArray(mensaje)
-            ? mensaje.join('. ')
-            : mensaje ?? 'No se pudo enviar el código. Intenta de nuevo.',
-        )
-      } else {
-        setError('No se pudo conectar con el servidor. Intenta de nuevo.')
-      }
+      setError(mensajeError(err, 'No se pudo enviar el código. Intenta de nuevo.'))
     } finally {
       setCargando(false)
     }
@@ -44,8 +36,6 @@ const RecuperarContrasena = () => {
     <Disenoacceso
       title="Recuperar contraseña"
       subtitle="Ingresa el correo electrónico asociado a tu cuenta y te enviaremos un código de verificación."
-      titleClassName="text-4xl"
-      contentClassName="max-w-xl"
     >
       <form onSubmit={handleEnviar} className='flex flex-col gap-5'>
         <div>
@@ -76,7 +66,7 @@ const RecuperarContrasena = () => {
         <button
           type='submit'
           disabled={cargando}
-          className='bg-[#144B29] text-white text-lg font-semibold px-4 rounded-lg hover:bg-green-800 py-4 w-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
+          className={primaryButtonClass}
         >
           {cargando ? 'Enviando…' : 'Enviar instrucciones'}
         </button>

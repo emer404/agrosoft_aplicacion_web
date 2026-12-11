@@ -9,6 +9,8 @@ import { EmailCodeMaxAttemptsError } from '../../domain/errors/email-code-max-at
 
 export interface VerifyEmailCodeInput {
   usuarioId: number;
+  /** Correo desde el que se intenta verificar; debe ser el del envío. */
+  correo: string;
   tipo: TipoEmailCode;
   codigo: string;
 }
@@ -34,16 +36,21 @@ export class VerifyEmailCodeUseCase {
    * - Limita los intentos fallidos: al llegar a MAX_INTENTOS_VERIFICACION el
    *   código queda bloqueado y hay que solicitar uno nuevo.
    * - Consume el código al validarlo, así no puede reutilizarse.
+   * - Solo acepta el código enviado a ese correo: uno emitido para un correo
+   *   anterior no confirma el nuevo.
    * - Devuelve mensajes idénticos para código inexistente, expirado o usado,
    *   para no revelar qué códigos existen.
    */
   async execute(input: VerifyEmailCodeInput): Promise<VerifyEmailCodeOutput> {
+    const correo = input.correo.trim().toLowerCase();
+
     const emailCode = await this.emailCodeRepository.findByUsuarioIdAndTipo(
       input.usuarioId,
       input.tipo,
+      correo,
     );
 
-    if (!emailCode) {
+    if (!emailCode || !emailCode.fueEnviadoA(correo)) {
       throw new InvalidEmailCodeError('Código inválido o expirado');
     }
 

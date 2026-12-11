@@ -70,19 +70,20 @@ export class EmailCodeController {
   @Post()
   @HttpCode(HttpStatus.OK)
   async create(@Body() dto: CreateEmailCodeDto) {
-    const usuario = await this.usuarioRepository.buscarPorCorreo(
-      dto.correo.trim().toLowerCase(),
-    );
+    const correo = dto.correo.trim().toLowerCase();
+    const usuario = await this.usuarioRepository.buscarPorCorreo(correo);
 
     if (!usuario) {
       return { message: MENSAJE_ENVIO };
     }
 
-    // Si ya hay un código vigente se reenvía ese mismo (no se generan códigos
-    // duplicados y el usuario que perdió el correo puede recibirlo de nuevo).
+    // Si ya hay un código vigente para este mismo correo se reenvía ese mismo
+    // (no se generan duplicados y el usuario que perdió el correo puede
+    // recibirlo de nuevo). Un código del correo anterior no se reutiliza.
     const existente = await this.emailCodeRepository.findByUsuarioIdAndTipo(
       usuario.props.id,
       dto.tipo,
+      correo,
     );
 
     let codigo: string;
@@ -96,6 +97,7 @@ export class EmailCodeController {
       expiresAt = new Date(Date.now() + EXPIRACION_MINUTOS * MINUTO);
       await this.createEmailCodeUseCase.execute({
         usuarioId: usuario.props.id,
+        correo,
         tipo: dto.tipo,
         codigo,
         expiresAt,
@@ -103,7 +105,7 @@ export class EmailCodeController {
     }
 
     await this.emailService.enviarCodigo({
-      destinatario: usuario.props.correo,
+      destinatario: correo,
       nombre: usuario.props.nombre,
       codigo,
       tipo: dto.tipo,
@@ -128,9 +130,8 @@ export class EmailCodeController {
   @Post('verificar')
   @HttpCode(HttpStatus.OK)
   async verify(@Body() dto: VerifyEmailCodeDto) {
-    const usuario = await this.usuarioRepository.buscarPorCorreo(
-      dto.correo.trim().toLowerCase(),
-    );
+    const correo = dto.correo.trim().toLowerCase();
+    const usuario = await this.usuarioRepository.buscarPorCorreo(correo);
 
     if (!usuario) {
       throw new BadRequestException('Código inválido o expirado');
@@ -139,6 +140,7 @@ export class EmailCodeController {
     try {
       const resultado = await this.verifyEmailCodeUseCase.execute({
         usuarioId: usuario.props.id,
+        correo,
         tipo: dto.tipo,
         codigo: dto.codigo,
       });

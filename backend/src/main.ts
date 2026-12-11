@@ -43,6 +43,11 @@ async function bootstrap() {
         'http://localhost:5174',
         'http://localhost:5175',
         'http://localhost:36869',
+        // URLs extra separadas por coma, por ejemplo la web publicada
+        ...(process.env.FRONTEND_URLS ?? '')
+          .split(',')
+          .map((u) => u.trim())
+          .filter(Boolean),
       ];
       // Permitir requests sin origin (postman, curl, etc.)
       if (!origin || allowedOrigins.includes(origin)) {

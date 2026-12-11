@@ -8,6 +8,21 @@ export interface InsumoRepository {
   save(insumo: Insumo): Promise<Insumo>;
   findAll(): Promise<Insumo[]>;
   findById(id: number): Promise<Insumo | null>;
+  /**
+   * Igual que findById, pero bloquea la fila (SELECT ... FOR UPDATE) para que
+   * dos movimientos concurrentes no lean el mismo stock. Solo debe usarse
+   * dentro de una transacción, pasando su EntityManager.
+   */
+  findByIdParaActualizar(
+    id: number,
+    manager?: unknown,
+  ): Promise<Insumo | null>;
+  /** Actualiza únicamente el stock, dentro de la transacción del movimiento. */
+  actualizarStock(
+    id: number,
+    stockUso: number,
+    manager?: unknown,
+  ): Promise<void>;
   update(id: number, insumo: Partial<Insumo>): Promise<Insumo>;
   delete(id: number): Promise<boolean>;
 }

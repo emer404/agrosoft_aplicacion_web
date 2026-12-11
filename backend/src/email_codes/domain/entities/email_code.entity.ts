@@ -6,6 +6,8 @@ export type TipoEmailCode = 'VERIFICACION' | 'RECUPERACION';
 export interface EmailCodePublicView {
   id: number | null;
   usuarioId: number;
+  /** Correo al que se envió este código; null en códigos anteriores al cambio. */
+  correo: string | null;
   tipo: TipoEmailCode;
   expiresAt: Date;
   usado: boolean;
@@ -14,12 +16,14 @@ export interface EmailCodePublicView {
 
 export interface CreateEmailCodeInput {
   usuarioId: number;
+  correo: string;
   codigo: string;
   tipo: TipoEmailCode;
   expiresAt: Date;
 }
 
 const CODIGO_REGEX = /^\d{6}$/;
+const CORREO_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Intentos de verificación permitidos antes de invalidar el código. */
 export const MAX_INTENTOS_VERIFICACION = 5;
@@ -28,6 +32,12 @@ export class EmailCode {
   constructor(
     public readonly id: number | null,
     public readonly usuarioId: number,
+    /**
+     * Correo concreto al que se envió el código. La verificación exige que
+     * coincida con el correo del intento: un código enviado al correo anterior
+     * no sirve para confirmar el nuevo.
+     */
+    public readonly correo: string | null,
     public readonly codigo: string,
     public readonly tipo: TipoEmailCode,
     public readonly expiresAt: Date,
@@ -48,6 +58,13 @@ export class EmailCode {
     if (!Number.isInteger(input.usuarioId) || input.usuarioId <= 0) {
       throw new InvalidEmailCodeError(
         'El usuario es obligatorio y debe tener un ID válido',
+      );
+    }
+
+    const correo = input.correo?.trim().toLowerCase();
+    if (!correo || !CORREO_REGEX.test(correo)) {
+      throw new InvalidEmailCodeError(
+        'El correo al que se envía el código es obligatorio y debe ser válido',
       );
     }
 
@@ -78,6 +95,7 @@ export class EmailCode {
     return new EmailCode(
       null,
       input.usuarioId,
+      correo,
       codigo,
       input.tipo,
       input.expiresAt,
@@ -100,6 +118,14 @@ export class EmailCode {
 
   intentosRestantes(): number {
     return Math.max(0, MAX_INTENTOS_VERIFICACION - this.intentosFallidos);
+  }
+
+  /** El código solo puede usarse para el correo al que fue enviado. */
+  fueEnviadoA(correo: string): boolean {
+    return (
+      this.correo != null &&
+      this.correo === correo.trim().toLowerCase()
+    );
   }
 
   esValido(): boolean {
@@ -160,6 +186,7 @@ export class EmailCode {
     return {
       id: this.id,
       usuarioId: this.usuarioId,
+      correo: this.correo,
       tipo: this.tipo,
       expiresAt: this.expiresAt,
       usado: this.usedAt != null,

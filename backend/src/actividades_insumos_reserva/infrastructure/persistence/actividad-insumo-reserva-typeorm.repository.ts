@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ActividadOrmEntity } from '../../../actividades/infrastructure/persistence/actividad.orm-entity';
+import { InsumoOrmEntity } from '../../../insumos/infrastructure/persistence/insumo.orm-entity';
 import { ActividadInsumoReservaRepository } from '../../domain/ports/actividad-insumo-reserva-repository.port';
 import { ActividadInsumoReserva } from '../../domain/entities/actividad-insumo-reserva.entity';
 import { ActividadInsumoReservaOrmEntity } from './actividad-insumo-reserva.orm-entity';
@@ -15,6 +17,9 @@ export class ActividadInsumoReservaTypeOrmRepository implements ActividadInsumoR
   async save(
     actividadInsumoReserva: ActividadInsumoReserva,
   ): Promise<ActividadInsumoReserva> {
+    await this.validarActividad(actividadInsumoReserva.actividadId);
+    await this.validarInsumo(actividadInsumoReserva.insumoId);
+
     const ormEntity = this.repository.create({
       actividadId: actividadInsumoReserva.actividadId,
       insumoId: actividadInsumoReserva.insumoId,
@@ -31,6 +36,35 @@ export class ActividadInsumoReservaTypeOrmRepository implements ActividadInsumoR
       savedEntity.updatedAt,
       savedEntity.deletedAt,
     );
+  }
+
+  /**
+   * La tabla no tiene FK hacia actividades, por lo que la existencia de la
+   * actividad debe validarse aquí para evitar filas huérfanas.
+   */
+  private async validarActividad(actividadId: number): Promise<void> {
+    const actividad = await this.repository.manager.findOne(ActividadOrmEntity, {
+      where: { id_actividad: actividadId },
+      select: { id_actividad: true },
+    });
+    if (!actividad) {
+      throw new BadRequestException(`La actividad ${actividadId} no existe.`);
+    }
+  }
+
+  /**
+   * Igual que con la actividad, la tabla no tiene FK hacia insumos, así que
+   * la existencia se valida aquí. Los insumos con deleted_at (borrado lógico)
+   * no cuentan como existentes.
+   */
+  private async validarInsumo(insumoId: number): Promise<void> {
+    const insumo = await this.repository.manager.findOne(InsumoOrmEntity, {
+      where: { id: insumoId },
+      select: { id: true },
+    });
+    if (!insumo) {
+      throw new BadRequestException(`El insumo ${insumoId} no existe.`);
+    }
   }
 
   async findAll(): Promise<ActividadInsumoReserva[]> {

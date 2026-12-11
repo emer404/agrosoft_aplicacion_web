@@ -59,10 +59,15 @@ export class LoginController {
       const { accessToken, usuario } = await this.loginUseCase.execute(dto);
       this.loginLockout.registrarExito(correo);
 
+      // Con «Recordarme» la cookie persiste hasta que expire el token (30d por
+      // defecto). Sin marcar, es una cookie de sesión: el navegador la elimina
+      // al cerrarse y el usuario deberá iniciar sesión de nuevo.
       res.cookie(
         AUTH_COOKIE_NAME,
         accessToken,
-        opcionesCookieSesion(this.vigenciaRestante(accessToken)),
+        dto.recordarme === true
+          ? opcionesCookieSesion(this.vigenciaRestante(accessToken))
+          : opcionesCookieSesion(),
       );
 
       return { usuario };

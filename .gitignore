@@ -1,0 +1,36 @@
+# Dependencias y compilados (se reinstalan con npm install)
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---------------------------------------------------------------------------
+# Secretos: nunca se suben al repositorio
+# ---------------------------------------------------------------------------
+# Archivos .env de cada entorno (las plantillas .env.example si se versionan)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Credenciales sueltas del equipo (SMTP, pruebas manuales)
+contraseñaycorreo
+N8N/.env
+
+# Respaldos de base de datos (contienen datos reales)
+backend/backups/
+
+# Herramientas locales
+.freebuff/

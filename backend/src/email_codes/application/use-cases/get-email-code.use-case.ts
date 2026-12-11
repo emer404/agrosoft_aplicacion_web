@@ -39,10 +39,12 @@ export class GetEmailCodeUseCase {
   async findByUsuarioIdAndTipo(
     usuarioId: number,
     tipo: TipoEmailCode,
+    correo?: string,
   ): Promise<EmailCode> {
     const emailCode = await this.emailCodeRepository.findByUsuarioIdAndTipo(
       usuarioId,
       tipo,
+      correo,
     );
     if (!emailCode) {
       throw new EmailCodeNotFoundError(

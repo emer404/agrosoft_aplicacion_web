@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { isAxiosError } from 'axios'
 import { Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react'
 import Disenoacceso from '../../components/Disenoacceso'
 import { restablecerPassword } from '../../api/login/emailCodeQueries'
 import { mostrarToast } from '../../components/toastStore'
+import { mensajeError } from '../../utils/mensajeError'
 import { RESET_TOKEN_KEY } from './VerificarCodigo'
-
-const labelClass = 'block mb-2 text-sm font-semibold text-[#686a6e]'
-const inputClass =
-  'w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg bg-gray-50/60 text-base text-gray-800 placeholder:text-sm placeholder:text-gray-400 transition focus:bg-white focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
-const iconClass = 'absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none'
+import {
+  iconClass,
+  inputActionClass,
+  labelClass,
+  primaryButtonClass,
+} from '../../components/formStyles'
 
 const ActualizarContrasena = () => {
   const [resetToken] = useState(() => sessionStorage.getItem(RESET_TOKEN_KEY) ?? '')
@@ -49,16 +50,12 @@ const ActualizarContrasena = () => {
       mostrarToast('Contraseña actualizada correctamente')
       window.location.hash = 'login'
     } catch (err) {
-      if (isAxiosError(err) && err.response) {
-        const mensaje = (err.response.data as { message?: string | string[] })?.message
-        setError(
-          Array.isArray(mensaje)
-            ? mensaje.join('. ')
-            : mensaje ?? 'No se pudo actualizar la contraseña. Intenta de nuevo.',
-        )
-      } else {
-        setError('No se pudo conectar con el servidor. Intenta de nuevo.')
-      }
+      setError(
+        mensajeError(
+          err,
+          'No se pudo actualizar la contraseña. Intenta de nuevo.',
+        ),
+      )
     } finally {
       setCargando(false)
     }
@@ -82,7 +79,7 @@ const ActualizarContrasena = () => {
               placeholder='••••••••'
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
+              className={inputActionClass}
               required
               minLength={8}
               maxLength={72}
@@ -115,7 +112,7 @@ const ActualizarContrasena = () => {
               placeholder='••••••••'
               value={confirmacion}
               onChange={(e) => setConfirmacion(e.target.value)}
-              className={inputClass}
+              className={inputActionClass}
               required
               minLength={8}
               maxLength={72}
@@ -152,7 +149,7 @@ const ActualizarContrasena = () => {
         <button
           type='submit'
           disabled={cargando}
-          className='bg-[#144B29] text-white font-semibold px-4 rounded-lg hover:bg-green-800 py-3 w-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
+          className={primaryButtonClass}
         >
           {cargando ? 'Actualizando…' : 'Actualizar contraseña'}
         </button>

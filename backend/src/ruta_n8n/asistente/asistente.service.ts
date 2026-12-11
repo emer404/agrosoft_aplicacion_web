@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class AsistenteService {
@@ -10,13 +11,18 @@ export class AsistenteService {
     'http://localhost:5678/webhook/agrosoft-preguntar';
 
   async responder(pregunta: string, sessionId?: string) {
+    // Sin sessionId NO se usa ningún valor fijo compartido (antes era
+    // 'agrosoft'): dos peticiones sin sesión compartirían la misma memoria
+    // en n8n y una podría leer lo que la otra guardó. Cada petición sin
+    // sesión recibe un id efímero y único, sin memoria reutilizable.
+    const sesion = sessionId?.trim() ? sessionId : randomUUID();
     let response: Response;
 
     try {
       response = await fetch(this.n8nWebhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pregunta, sessionId }),
+        body: JSON.stringify({ pregunta, sessionId: sesion }),
         signal: AbortSignal.timeout(60_000),
       });
     } catch (error) {
@@ -40,7 +46,7 @@ export class AsistenteService {
     return {
       pregunta,
       respuesta: data.output ?? '',
-      sessionId: sessionId ?? 'agrosoft',
+      sessionId: sesion,
     };
   }
 }

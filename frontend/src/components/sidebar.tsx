@@ -6,6 +6,7 @@ import {
   User,
   Sprout,
   Map,
+  ClipboardCheck,
   Bug,
   Package,
   DollarSign,
@@ -16,7 +17,9 @@ import {
   Settings,
   LogOut,
   ChevronDown,
-  Leaf
+  Leaf,
+  BookOpen,
+  PawPrint
 } from 'lucide-react';
 
 type HijoMenu = { name: string; icon: LucideIcon; ruta: string };
@@ -31,14 +34,17 @@ type MenuItem = { divider: true } | ItemMenu;
  */
 const MENU: MenuItem[] = [
   { name: 'Inicio', icon: Home, ruta: 'inicio' },
-  { name: 'Cultivos', icon: Sprout },
-  { name: 'Lotes', icon: Map },
+  { name: 'Cultivos', icon: Sprout, ruta: 'cultivos' },
+  { name: 'Lotes', icon: Map, ruta: 'lotes' },
+  { name: 'Actividades', icon: ClipboardCheck, ruta: 'actividades' },
   { divider: true },
   { name: 'Fitosanidad', icon: Bug, ruta: 'fitosanidad' },
+  { name: 'Wiki Agronómica', icon: BookOpen, ruta: 'wiki' },
   { divider: true },
   { name: 'Stock', icon: Package, ruta: 'inventario' },
   { name: 'Ventas', icon: DollarSign },
-  { name: 'IoT / Sensores', icon: Wifi },
+  { name: 'Perritos', icon: PawPrint, ruta: 'perritos' },
+  { name: 'IoT / Sensores', icon: Wifi, ruta: 'iot' },
   { divider: true },
   { name: 'Administración', icon: GraduationCap },
   { divider: true },
@@ -65,8 +71,10 @@ const NOMBRE_POR_RUTA: Record<string, string> = (() => {
 })();
 
 /** Ítem activo según la ruta real. Sin ruta reconocida no se resalta nada. */
-const itemDesdeRuta = (): string | null =>
-  NOMBRE_POR_RUTA[window.location.hash.replace(/^#/, '')] ?? null;
+const itemDesdeRuta = (): string | null => {
+  const ruta = window.location.hash.replace(/^#/, '').split('/')[0];
+  return NOMBRE_POR_RUTA[ruta] ?? null;
+};
 
 /* ── Paleta del sidebar (medida desde el diseño) ───────────── */
 const BG = 'bg-[#1a3028]';           // fondo

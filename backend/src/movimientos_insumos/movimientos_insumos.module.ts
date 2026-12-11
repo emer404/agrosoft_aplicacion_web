@@ -6,9 +6,10 @@ import { MOVIMIENTO_INSUMO_REPOSITORY } from './domain/ports/movimiento-insumo-r
 import { CreateMovimientoInsumoUseCase } from './application/use-cases/create-movimiento-insumo.use-case';
 import { GetMovimientoInsumoUseCase } from './application/use-cases/get-movimiento-insumo.use-case';
 import { MovimientoInsumoController } from './infrastructure/http/controllers/movimiento-insumo.controller';
+import { InsumosModule } from '../insumos/insumos.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MovimientoInsumoOrmEntity])],
+  imports: [TypeOrmModule.forFeature([MovimientoInsumoOrmEntity]), InsumosModule],
   controllers: [MovimientoInsumoController],
   providers: [
     CreateMovimientoInsumoUseCase,

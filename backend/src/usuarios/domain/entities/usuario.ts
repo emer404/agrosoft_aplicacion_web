@@ -19,7 +19,5 @@ export interface UsuarioProps {
 }
 
 export class Usuario {
-  constructor(
-    public readonly props: UsuarioProps,
-  ) {}
+  constructor(public readonly props: UsuarioProps) {}
 }

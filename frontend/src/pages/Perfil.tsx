@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { KeyRound, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { cerrarSesion, obtenerUsuario } from '../api/login/sesion';
+import { actualizarSesionGuardada, cerrarSesion } from '../api/login/sesion';
+import { useUsuarioSesion } from '../api/login/useUsuarioSesion';
+import { actualizarPerfil } from '../api/usuarios/usuariosMutations';
 import { nombreRol } from '../api/usuarios/usuariosTypes';
+import { solicitarCodigo } from '../api/login/emailCodeQueries';
+import {
+  AVISO_CODIGO_KEY,
+  CORREO_VERIFICACION_KEY,
+} from './modulo_inicio_sesion/verificarcorreo';
 import { mostrarToast } from '../components/toastStore';
+import { mensajeError } from '../utils/mensajeError';
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,12 +27,15 @@ type ErroresPerfil = Partial<Record<keyof FormPerfil, string>>;
  * Pantalla de Perfil: datos de la cuenta y acciones de sesión.
  *
  * El perfil se lee de la sesión guardada por el módulo de login (el JWT vive
- * en una cookie HttpOnly). El backend todavía no expone GET/PATCH /usuarios,
- * por eso los cambios se mantienen solo en esta pantalla; para cambiar la
- * contraseña se reutiliza el flujo de recuperación, que sí tiene endpoint.
+ * en una cookie HttpOnly). Al guardar se llama a PATCH /usuarios/perfil, que
+ * toma el id del JWT, y se refresca el perfil guardado para que el resto de
+ * la app vea los datos nuevos. Si cambia el correo, el backend le quita la
+ * verificación: se envía un código al nuevo correo y se pasa a la pantalla
+ * de 6 dígitos para confirmarlo antes de poder iniciar sesión. Para cambiar
+ * la contraseña se reutiliza el flujo de recuperación.
  */
 export default function Perfil() {
-  const usuario = obtenerUsuario();
+  const usuario = useUsuarioSesion();
 
   const [form, setForm] = useState<FormPerfil>({
     nombre: usuario?.nombre ?? '',
@@ -32,6 +43,8 @@ export default function Perfil() {
     correo: usuario?.correo ?? '',
   });
   const [errores, setErrores] = useState<ErroresPerfil>({});
+  const [errorGeneral, setErrorGeneral] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   const set = (campo: keyof FormPerfil, valor: string) =>
     setForm((prev) => ({ ...prev, [campo]: valor }));
@@ -39,8 +52,9 @@ export default function Perfil() {
   const iniciales =
     `${form.nombre.charAt(0)}${form.apellido.charAt(0)}`.toUpperCase() || '?';
 
-  const guardar = (evento: React.FormEvent) => {
+  const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
+    if (!usuario) return;
 
     const nuevos: ErroresPerfil = {};
     if (!form.nombre.trim()) nuevos.nombre = 'El nombre es obligatorio.';
@@ -49,9 +63,76 @@ export default function Perfil() {
       nuevos.correo = 'Ingresa un correo electrónico válido.';
 
     setErrores(nuevos);
+    setErrorGeneral('');
     if (Object.keys(nuevos).length > 0) return;
 
-    mostrarToast('Datos actualizados en esta pantalla');
+    setGuardando(true);
+    try {
+      const correoAnterior = usuario.correo;
+
+      const guardado = await actualizarPerfil({
+        nombre: form.nombre.trim(),
+        apellido: form.apellido.trim(),
+        correo: form.correo.trim(),
+      });
+
+      const cambioCorreo = guardado.correo !== correoAnterior;
+
+      actualizarSesionGuardada({
+        id: guardado.id,
+        nombre: guardado.nombre,
+        apellido: guardado.apellido,
+        correo: guardado.correo,
+        rolId: guardado.rolId,
+        avatarUrl: usuario.avatarUrl,
+      });
+
+      setForm({
+        nombre: guardado.nombre,
+        apellido: guardado.apellido,
+        correo: guardado.correo,
+      });
+
+      // Si cambió el correo, se envía el código al nuevo destino y se pasa a
+      // la pantalla de 6 dígitos. Si el envío falla, esa pantalla muestra el
+      // aviso y permite reenviarlo, igual que en el registro.
+      if (cambioCorreo) {
+        sessionStorage.setItem(CORREO_VERIFICACION_KEY, guardado.correo);
+
+        try {
+          await solicitarCodigo({
+            correo: guardado.correo,
+            tipo: 'VERIFICACION',
+          });
+        } catch (error) {
+          sessionStorage.setItem(
+            AVISO_CODIGO_KEY,
+            mensajeError(
+              error,
+              'No pudimos enviar el código a tu nuevo correo. Usa "Reenviar código" para intentarlo de nuevo.',
+            ),
+          );
+        }
+
+        window.location.hash = 'confirmar-cuenta';
+        return;
+      }
+
+      mostrarToast('Datos actualizados');
+    } catch (error) {
+      const mensaje = mensajeError(
+        error,
+        'No se pudieron guardar los datos.',
+      );
+      // 409: el correo ya pertenece a otra cuenta, así que el aviso va al campo.
+      if ((error as { response?: { status?: number } })?.response?.status === 409) {
+        setErrores({ correo: mensaje });
+      } else {
+        setErrorGeneral(mensaje);
+      }
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const salir = async () => {
@@ -100,7 +181,7 @@ export default function Perfil() {
         {/* Datos de la cuenta */}
         <section className="xl:col-span-2 bg-white rounded-xl border border-[#e8ecef] shadow-[0_1px_4px_rgba(0,0,0,0.06)] animate-slideUp">
           <header className="flex items-center gap-4 px-5 py-4 border-b border-[#e8ecef]">
-            <span className="w-12 h-12 rounded-[10px] bg-[#22c55e] text-white text-[15px] font-bold flex items-center justify-center shrink-0">
+            <span className="w-12 h-12 rounded-[10px] bg-[#00692e] text-white text-[15px] font-bold flex items-center justify-center shrink-0">
               {iniciales}
             </span>
             <div className="min-w-0">
@@ -115,6 +196,21 @@ export default function Perfil() {
 
           <form onSubmit={guardar} noValidate>
             <div className="modal-body">
+              {errorGeneral && (
+                <div className="alerta-banner">
+                  <ShieldCheck
+                    className="w-5 h-5 text-red-600 mt-px shrink-0"
+                    strokeWidth={2}
+                  />
+                  <div>
+                    <p className="alerta-banner-title">
+                      No se pudieron guardar los datos
+                    </p>
+                    <p className="alerta-banner-body">{errorGeneral}</p>
+                  </div>
+                </div>
+              )}
+
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="p-nombre">
@@ -160,8 +256,8 @@ export default function Perfil() {
                 />
                 {errores.correo && <p className="form-error">{errores.correo}</p>}
                 <p className="form-hint">
-                  El backend aún no expone PATCH /usuarios: los cambios quedan
-                  solo en esta pantalla.
+                  Si lo cambias tendrás que confirmar el correo nuevo antes de
+                  volver a iniciar sesión.
                 </p>
               </div>
             </div>
@@ -177,8 +273,12 @@ export default function Perfil() {
                 <KeyRound className="w-4 h-4" strokeWidth={2} />
                 Cambiar contraseña
               </button>
-              <button type="submit" className="btn-primary">
-                Guardar cambios
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={guardando || !usuario}
+              >
+                {guardando ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
           </form>

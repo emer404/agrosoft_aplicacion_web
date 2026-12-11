@@ -4,9 +4,14 @@ export interface EmailCodeRepository {
   save(emailCode: EmailCode): Promise<EmailCode>;
   findById(id: number): Promise<EmailCode | null>;
   findByCodigo(codigo: string): Promise<EmailCode | null>;
+  /**
+   * Último código del usuario para ese tipo. Con `correo`, solo busca los
+   * códigos enviados a ese correo concreto.
+   */
   findByUsuarioIdAndTipo(
     usuarioId: number,
     tipo: TipoEmailCode,
+    correo?: string,
   ): Promise<EmailCode | null>;
 }
 

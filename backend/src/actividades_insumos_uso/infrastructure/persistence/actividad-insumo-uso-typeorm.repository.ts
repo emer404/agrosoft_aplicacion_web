@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ActividadOrmEntity } from '../../../actividades/infrastructure/persistence/actividad.orm-entity';
+import { InsumoOrmEntity } from '../../../insumos/infrastructure/persistence/insumo.orm-entity';
 import { ActividadInsumoUsoRepository } from '../../domain/ports/actividad-insumo-uso-repository.port';
 import { ActividadInsumoUso } from '../../domain/entities/actividad-insumo-uso.entity';
 import { ActividadInsumoUsoOrmEntity } from './actividad-insumo-uso.orm-entity';
@@ -15,6 +17,9 @@ export class ActividadInsumoUsoTypeOrmRepository implements ActividadInsumoUsoRe
   async save(
     actividadInsumoUso: ActividadInsumoUso,
   ): Promise<ActividadInsumoUso> {
+    await this.validarActividad(actividadInsumoUso.actividadId);
+    await this.validarInsumo(actividadInsumoUso.insumoId);
+
     const ormEntity = this.repository.create({
       actividadId: actividadInsumoUso.actividadId,
       insumoId: actividadInsumoUso.insumoId,
@@ -35,6 +40,35 @@ export class ActividadInsumoUsoTypeOrmRepository implements ActividadInsumoUsoRe
       savedEntity.updatedAt,
       savedEntity.deletedAt,
     );
+  }
+
+  /**
+   * La tabla no tiene FK hacia actividades, por lo que la existencia de la
+   * actividad debe validarse aquí para evitar filas huérfanas.
+   */
+  private async validarActividad(actividadId: number): Promise<void> {
+    const actividad = await this.repository.manager.findOne(ActividadOrmEntity, {
+      where: { id_actividad: actividadId },
+      select: { id_actividad: true },
+    });
+    if (!actividad) {
+      throw new BadRequestException(`La actividad ${actividadId} no existe.`);
+    }
+  }
+
+  /**
+   * La FK de la tabla exige un insumo existente, pero sin esta validación el
+   * error de PostgreSQL se propagaba como 500. Los insumos con deleted_at
+   * (borrado lógico) no cuentan como existentes.
+   */
+  private async validarInsumo(insumoId: number): Promise<void> {
+    const insumo = await this.repository.manager.findOne(InsumoOrmEntity, {
+      where: { id: insumoId },
+      select: { id: true },
+    });
+    if (!insumo) {
+      throw new BadRequestException(`El insumo ${insumoId} no existe.`);
+    }
   }
 
   async findAll(): Promise<ActividadInsumoUso[]> {

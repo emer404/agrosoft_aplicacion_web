@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateActividadUseCase } from '../../../application/use-cases/create-actividad.use-case';
@@ -15,6 +16,7 @@ import { SaveActividadUseCase } from '../../../application/use-cases/save-activi
 import { DeleteActividadUseCase } from '../../../application/use-cases/delete-actividad.use-case';
 import { CreateActividadDto } from './dto/create-actividad.dto';
 import { SaveActividadDto } from './dto/save-actividad.dto';
+import { paginar } from '../../../../shared/http/pagination';
 
 @Controller('actividades')
 export class ActividadController {
@@ -35,9 +37,28 @@ export class ActividadController {
   }
 
   @Get()
-  async findAll() {
+  async findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     const actividades = await this.getActividadUseCase.findAll();
-    return actividades.map((actividad) => actividad.toPrimitives());
+    return paginar(
+      actividades.map((actividad) => actividad.toPrimitives()),
+      page,
+      limit,
+    );
+  }
+
+  /** Conteo de actividades por estado para las tarjetas de resumen del frontend. */
+  @Get('stats')
+  async stats() {
+    const actividades = await this.getActividadUseCase.findAll();
+    const conteo = new Map<string, number>();
+    for (const actividad of actividades) {
+      const estado = actividad.toPrimitives().estado ?? 'pendiente';
+      conteo.set(estado, (conteo.get(estado) ?? 0) + 1);
+    }
+    return [...conteo.entries()].map(([estado, total]) => ({ estado, total }));
   }
 
   @Get(':id')

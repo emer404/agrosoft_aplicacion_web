@@ -29,6 +29,16 @@ export class CrearUsuarioDto {
   @MaxLength(72, { message: 'La contraseña no puede superar 72 caracteres' })
   password!: string;
 
+  /**
+   * Rol a asignar. Solo lo honra la creación cuando la petición viene de un
+   * administrador autenticado; el registro público siempre recibe el rol por
+   * defecto (ver CrearUsuarioUseCase).
+   */
+  @IsOptional()
+  @IsInt({ message: 'El rol debe ser un número entero' })
+  @Min(1, { message: 'El rol debe ser un ID válido' })
+  rolId?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(30)

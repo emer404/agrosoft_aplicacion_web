@@ -1,0 +1,9 @@
+version: "2"
+tunnels:
+  n8n:
+    proto: http
+    addr: 5678
+    domain: dealer-march-marital.ngrok-free.dev
+  evolution-api:
+    proto: http
+    addr: 8080

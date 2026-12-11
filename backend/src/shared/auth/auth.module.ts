@@ -6,6 +6,7 @@ import type { JwtSignOptions } from '@nestjs/jwt';
 
 import { RolesModule } from '../../roles/roles.module';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { OptionalAuthGuard } from './optional-auth.guard';
 import { PermisosGuard } from './permisos.guard';
 import { PermisosService } from './permisos.service';
 import { RateLimitGuard } from './rate-limit.guard';
@@ -41,6 +42,7 @@ import { RolesGuard } from './roles.guard';
   providers: [
     PermisosService,
     RateLimitGuard,
+    OptionalAuthGuard,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
@@ -54,6 +56,6 @@ import { RolesGuard } from './roles.guard';
       useClass: PermisosGuard,
     },
   ],
-  exports: [PermisosService, RateLimitGuard],
+  exports: [PermisosService, RateLimitGuard, OptionalAuthGuard],
 })
 export class AuthModule {}

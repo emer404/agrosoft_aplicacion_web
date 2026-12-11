@@ -5,7 +5,10 @@ import { MovimientoInsumo } from '../entities/movimiento-insumo.entity';
  * Define qué acciones puede hacer el dominio con los datos.
  */
 export interface MovimientoInsumoRepository {
-  save(movimiento: MovimientoInsumo): Promise<MovimientoInsumo>;
+  save(
+    movimiento: MovimientoInsumo,
+    manager?: unknown,
+  ): Promise<MovimientoInsumo>;
   findAll(): Promise<MovimientoInsumo[]>;
   findById(id: number): Promise<MovimientoInsumo | null>;
   update(

@@ -23,6 +23,7 @@ import { InsumoController } from './infrastructure/http/controllers/insumo.contr
     },
   ],
   exports: [
+    INSUMO_REPOSITORY,
     CreateInsumoUseCase,
     GetInsumoUseCase,
     UpdateInsumoUseCase,

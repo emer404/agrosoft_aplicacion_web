@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -8,9 +7,7 @@ import { UsuarioRepositoryPort } from '../../domain/ports/usuario-repository.por
 import { UsuarioOrmEntity } from './usuario.orm-entity';
 
 @Injectable()
-export class UsuarioTypeOrmRepository
-  implements UsuarioRepositoryPort
-{
+export class UsuarioTypeOrmRepository implements UsuarioRepositoryPort {
   constructor(
     @InjectRepository(UsuarioOrmEntity)
     private readonly repository: Repository<UsuarioOrmEntity>,
@@ -48,9 +45,14 @@ export class UsuarioTypeOrmRepository
     return usuario ? this.toDomain(usuario) : null;
   }
 
-  async buscarPorCorreo(correo: string): Promise<Usuario | null> {
+  async buscarPorCorreo(
+    correo: string,
+    incluirEliminados = false,
+  ): Promise<Usuario | null> {
     const usuario = await this.repository.findOne({
       where: { correo },
+      // El índice uq_usuarios_correo abarca también los soft-deleted.
+      withDeleted: incluirEliminados,
     });
 
     return usuario ? this.toDomain(usuario) : null;
@@ -67,7 +69,8 @@ export class UsuarioTypeOrmRepository
   }
 
   async listar(): Promise<Usuario[]> {
-    const usuarios = await this.repository.find();
+    // Los soft-deleted quedan fuera del listado por el @DeleteDateColumn.
+    const usuarios = await this.repository.find({ order: { id: 'ASC' } });
 
     return usuarios.map((usuario) => this.toDomain(usuario));
   }

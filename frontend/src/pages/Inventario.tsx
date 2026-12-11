@@ -1,12 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import AlertaBanner from "../components/AlertaBanner";
 import InventarioTabla from "../components/InventarioTabla";
 import ProductoModal from "../components/ProductoModal";
+import MovimientoModal from "../components/MovimientoModal";
 import AppShell from "../components/AppShell";
 // Importamos usando la nueva estructura separada
 import { getInsumos } from "../api/insumos/insumosQueries";
 import { createInsumo, updateInsumo, deleteInsumo } from "../api/insumos/insumosMutations";
-import type { InsumoBackend } from "../api/insumos/insumosTypes";
+import { createMovimientoInsumos } from "../api/movimiento_insumos/movimiento_insumosMutations";
+import type { TipoMovimientoInsumo } from "../api/movimiento_insumos/movimiento_insumosTypes";
+import type { InsumoBackend, UpdateInsumoDto } from "../api/insumos/insumosTypes";
 
 // Tipo de UI (frontend) - diferente al tipo del backend
 export interface Producto {
@@ -28,8 +31,9 @@ const mapInsumoToProducto = (insumo: InsumoBackend): Producto => ({
   stockMinimo: 5,
 });
 
-// Función de mapeo: Frontend → Backend
-const mapProductoToInsumoDto = (producto: Omit<Producto, 'id'>) => ({
+// Función de mapeo: Frontend → Backend (creación)
+// El modal todavía no captura costo: se crea en 0 y activo.
+const mapProductoToInsumoCreacion = (producto: Omit<Producto, 'id'>) => ({
   nombre: producto.nombre,
   descripcion: producto.categoria,
   stockUso: producto.cantidad,
@@ -38,14 +42,66 @@ const mapProductoToInsumoDto = (producto: Omit<Producto, 'id'>) => ({
   estado: 'activo',
 });
 
+/**
+ * DTO de actualización: solo los campos que el usuario puede editar.
+ * No incluye costoUnitario ni estado (los maneja el backend y los movimientos)
+ * y solo envía descripción si la categoría realmente cambió, para no pisar la
+ * descripción real del insumo en cada edición.
+ */
+const mapProductoToInsumoActualizacion = (
+  producto: Omit<Producto, 'id'>,
+  original: Producto,
+): UpdateInsumoDto => {
+  const dto: UpdateInsumoDto = {
+    nombre: producto.nombre,
+    stockUso: producto.cantidad,
+    unidadUso: producto.unidad,
+  };
+
+  if (producto.categoria !== original.categoria) {
+    dto.descripcion = producto.categoria;
+  }
+
+  return dto;
+};
+
+/** Minúsculas y sin acentos, para que "urea" encuentre "Urea 46%" y "fertilizante" también. */
+const normalizar = (texto: string) =>
+  texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/** Extrae el mensaje que envía el backend para mostrarlo en el modal. */
+const mensajeDeError = (err: unknown): string => {
+  const respuesta = (
+    err as { response?: { data?: { message?: string | string[] } } }
+  ).response;
+  const mensaje = respuesta?.data?.message;
+  if (Array.isArray(mensaje)) return mensaje.join(" ");
+  if (mensaje) return mensaje;
+  return "No se pudo registrar el movimiento. Intenta de nuevo.";
+};
+
 function Inventario() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Búsqueda del topbar: cada pantalla filtra sus propios datos.
+  const [busqueda, setBusqueda] = useState("");
 
-  // Estado del modal
+  // Estado del modal de producto
   const [modalAbierto, setModalAbierto] = useState(false);
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
+
+  // Estado del modal de movimiento (entrada / salida)
+  const [movimiento, setMovimiento] = useState<{
+    producto: Producto;
+    tipo: TipoMovimientoInsumo;
+  } | null>(null);
+  const [guardandoMovimiento, setGuardandoMovimiento] = useState(false);
+  const [errorMovimiento, setErrorMovimiento] = useState<string | null>(null);
+  const [errorOperacion, setErrorOperacion] = useState<string | null>(null);
 
   // Cargar productos desde la API al inicio
   useEffect(() => {
@@ -77,45 +133,70 @@ function Inventario() {
     loadProductos();
   }, []);
 
-  // 1. Registrar Entrada (+1)
-  const handleEntrada = async (id: string) => {
-    try {
-      // Obtenemos el producto actual
-      const current = productos.find(p => p.id === id);
-      if (!current) return;
+  // 1. Abrir el registro de entrada para un producto
+  const handleEntrada = (id: string) => {
+    const current = productos.find((p) => p.id === id);
+    if (!current) return;
+    setErrorMovimiento(null);
+    setMovimiento({ producto: current, tipo: "entrada" });
+  };
 
-      // Convertimos a DTO de backend
-      const dto = mapProductoToInsumoDto({ ...current, cantidad: current.cantidad + 1 });
-      // Usamos la nueva función updateInsumo
-      const updated = await updateInsumo(Number(id), dto);
-      // Mapeamos de vuelta a Producto UI
-      setProductos(productos.map((p) => p.id === id ? mapInsumoToProducto(updated) : p));
+  // 2. Abrir el registro de salida para un producto
+  const handleSalida = (id: string) => {
+    const current = productos.find((p) => p.id === id);
+    if (!current) return;
+    setErrorMovimiento(null);
+    setMovimiento({ producto: current, tipo: "salida" });
+  };
+
+  // 3. Registrar el movimiento en el backend (stock + auditoría)
+  const registrarMovimiento = async (datos: {
+    cantidadUso: number;
+    descripcion?: string;
+  }) => {
+    if (!movimiento) return;
+
+    setGuardandoMovimiento(true);
+    setErrorMovimiento(null);
+    setErrorOperacion(null);
+
+    try {
+      await createMovimientoInsumos({
+        insumoId: Number(movimiento.producto.id),
+        tipo: movimiento.tipo,
+        cantidadUso: datos.cantidadUso,
+        descripcion: datos.descripcion,
+      });
     } catch (err) {
-      console.error("Error registrando entrada:", err);
-      // Fallback: actualizar localmente
-      setProductos(productos.map((p) => p.id === id ? { ...p, cantidad: p.cantidad + 1 } : p));
+      console.error("Error registrando movimiento:", err);
+      setErrorMovimiento(mensajeDeError(err));
+      setGuardandoMovimiento(false);
+      return;
+    }
+
+    setMovimiento(null);
+    setGuardandoMovimiento(false);
+
+    // El stock y el costo los recalcula el backend: se recarga la lista para
+    // no mostrar valores calculados en el cliente.
+    try {
+      const data = await getInsumos();
+      setProductos(data.map(mapInsumoToProducto));
+    } catch (err) {
+      console.error("Error recargando inventario:", err);
+      setErrorOperacion(
+        "El movimiento se registró, pero no se pudo refrescar el inventario. Recarga la página."
+      );
     }
   };
 
-  // 2. Registrar Salida (-1, mínimo 0)
-  const handleSalida = async (id: string) => {
-    try {
-      const current = productos.find(p => p.id === id);
-      if (!current) return;
-
-      const dto = mapProductoToInsumoDto({ ...current, cantidad: Math.max(0, current.cantidad - 1) });
-      const updated = await updateInsumo(Number(id), dto);
-      setProductos(productos.map((p) => p.id === id ? mapInsumoToProducto(updated) : p));
-    } catch (err) {
-      console.error("Error registrando salida:", err);
-      // Fallback: actualizar localmente
-      setProductos(productos.map((p) =>
-        p.id === id ? { ...p, cantidad: Math.max(0, p.cantidad - 1) } : p
-      ));
-    }
+  const cerrarMovimiento = () => {
+    if (guardandoMovimiento) return;
+    setMovimiento(null);
+    setErrorMovimiento(null);
   };
 
-  // 3. Eliminar producto (con confirmación)
+  // 4. Eliminar producto (con confirmación)
   const handleDelete = async (id: string) => {
     if (window.confirm("¿Estás seguro de eliminar este insumo del inventario?")) {
       try {
@@ -130,23 +211,26 @@ function Inventario() {
     }
   };
 
-  // 4. Abrir modal en modo edición
+  // 5. Abrir modal en modo edición
   const handleEdit = (producto: Producto) => {
     setProductoEditando(producto);
     setModalAbierto(true);
   };
 
-  // 5. Guardar desde el modal (crear o actualizar)
+  // 6. Guardar desde el modal (crear o actualizar)
   const handleGuardar = async (datos: Omit<Producto, "id">, id?: string) => {
     try {
       if (id) {
-        // Actualizar producto existente
-        const dto = mapProductoToInsumoDto(datos);
+        // Actualizar producto existente sin borrar costo ni descripción
+        const original = productoEditando ?? productos.find((p) => p.id === id);
+        if (!original) return;
+
+        const dto = mapProductoToInsumoActualizacion(datos, original);
         const updated = await updateInsumo(Number(id), dto);
         setProductos(productos.map((p) => p.id === id ? mapInsumoToProducto(updated) : p));
       } else {
         // Crear producto nuevo
-        const dto = mapProductoToInsumoDto(datos);
+        const dto = mapProductoToInsumoCreacion(datos);
         const nuevo = await createInsumo(dto);
         setProductos([...productos, mapInsumoToProducto(nuevo)]);
       }
@@ -166,14 +250,30 @@ function Inventario() {
     }
   };
 
-  // 6. Cerrar modal sin guardar
+  // 7. Cerrar modal sin guardar
   const handleCerrarModal = () => {
     setModalAbierto(false);
     setProductoEditando(null);
   };
 
+  // 8. Filtrar por nombre y categoría con el texto del topbar
+  const textoBusqueda = busqueda.trim();
+  const visibles = useMemo(() => {
+    const texto = normalizar(textoBusqueda);
+    if (!texto) return productos;
+    return productos.filter(
+      (p) =>
+        normalizar(p.nombre).includes(texto) ||
+        normalizar(p.categoria).includes(texto),
+    );
+  }, [productos, textoBusqueda]);
+
   return (
-    <AppShell>
+    <AppShell
+      placeholder="Buscar insumo o categoría..."
+      busqueda={busqueda}
+      onBuscar={setBusqueda}
+    >
       {/* Page header */}
       <div className="page-header animate-fadeIn">
         <div>
@@ -198,10 +298,42 @@ function Inventario() {
         </div>
       ) : (
         <>
+          {errorOperacion && (
+            <div
+              className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4"
+              role="alert"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p>{errorOperacion}</p>
+                <button
+                  className="underline"
+                  onClick={() => setErrorOperacion(null)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          )}
+
           <AlertaBanner productos={productos} />
 
+          {textoBusqueda && (
+            <p
+              className="text-[12.5px] text-[#94a3b8] mb-2"
+              role="status"
+              aria-live="polite"
+            >
+              {visibles.length} de {productos.length} insumos para «{textoBusqueda}»
+            </p>
+          )}
+
           <InventarioTabla
-            productos={productos}
+            productos={visibles}
+            mensajeVacio={
+              textoBusqueda
+                ? `Sin resultados para «${textoBusqueda}»`
+                : undefined
+            }
             onEntrada={handleEntrada}
             onSalida={handleSalida}
             onEdit={handleEdit}
@@ -216,6 +348,17 @@ function Inventario() {
         productoEditar={productoEditando}
         onGuardar={handleGuardar}
         onCerrar={handleCerrarModal}
+      />
+
+      {/* Modal registrar entrada / salida */}
+      <MovimientoModal
+        abierto={movimiento !== null}
+        producto={movimiento?.producto ?? null}
+        tipo={movimiento?.tipo ?? "entrada"}
+        guardando={guardandoMovimiento}
+        error={errorMovimiento}
+        onGuardar={registrarMovimiento}
+        onCerrar={cerrarMovimiento}
       />
     </AppShell>
   );

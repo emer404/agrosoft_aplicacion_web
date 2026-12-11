@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { isAxiosError } from 'axios'
 import Disenoacceso from '../../components/Disenoacceso'
 import { verificarCodigo } from '../../api/login/emailCodeQueries'
+import { mensajeError } from '../../utils/mensajeError'
 
 const casillaClass =
   'h-16 w-11 sm:w-12 rounded-lg border text-center text-2xl font-semibold text-[#5b6169] transition focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
@@ -104,16 +104,7 @@ const VerificarCodigo = () => {
       sessionStorage.removeItem(CORREO_RECUPERACION_KEY)
       window.location.hash = 'actualizar-contrasena'
     } catch (err) {
-      if (isAxiosError(err) && err.response) {
-        const mensaje = (err.response.data as { message?: string | string[] })?.message
-        setError(
-          Array.isArray(mensaje)
-            ? mensaje.join('. ')
-            : mensaje ?? 'Código inválido o expirado',
-        )
-      } else {
-        setError('No se pudo conectar con el servidor. Intenta de nuevo.')
-      }
+      setError(mensajeError(err, 'Código inválido o expirado'))
     } finally {
       setCargando(false)
     }

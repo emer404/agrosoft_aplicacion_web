@@ -3,14 +3,17 @@ import { isAxiosError } from 'axios'
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import Disenoacceso from '../../components/Disenoacceso'
 import { mostrarToast } from '../../components/toastStore'
+import { mensajeError } from '../../utils/mensajeError'
 import { login } from '../../api/login/loginQueries'
 import { guardarSesion } from '../../api/login/sesion'
 import { CORREO_VERIFICACION_KEY } from './verificarcorreo'
-
-const labelClass = 'block mb-2 text-base font-semibold text-[#686a6e]'
-const inputClass =
-  'w-full pl-12 pr-4 py-4 border border-gray-300 rounded-lg bg-gray-50/60 text-lg text-gray-800 placeholder:text-base placeholder:text-gray-400 transition focus:bg-white focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
-const iconClass = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400 pointer-events-none'
+import {
+  iconClass,
+  inputActionClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from '../../components/formStyles'
 
 const Login = () => {
   const [mostrarPassword, setMostrarPassword] = useState(false)
@@ -31,24 +34,21 @@ const Login = () => {
       mostrarToast('¡Bienvenido!')
       window.location.hash = 'inicio'
     } catch (err) {
-      if (isAxiosError(err) && err.response) {
-        const mensaje = (err.response.data as { message?: string | string[] })?.message
-        const texto = Array.isArray(mensaje)
-          ? mensaje.join('. ')
-          : mensaje ?? 'Correo o contraseña incorrectos'
+      const texto = mensajeError(err, 'Correo o contraseña incorrectos')
 
-        // La cuenta existe pero el correo no está confirmado: llevar a
-        // completar la confirmación en lugar de dejar al usuario bloqueado.
-        if (err.response.status === 403 && texto.includes('confirmar tu correo')) {
-          sessionStorage.setItem(CORREO_VERIFICACION_KEY, email.trim())
-          window.location.hash = 'confirmar-cuenta'
-          return
-        }
-
-        setError(texto)
-      } else {
-        setError('No se pudo conectar con el servidor. Intenta de nuevo.')
+      // La cuenta existe pero el correo no está confirmado: llevar a
+      // completar la confirmación en lugar de dejar al usuario bloqueado.
+      if (
+        isAxiosError(err) &&
+        err.response?.status === 403 &&
+        texto.includes('confirmar tu correo')
+      ) {
+        sessionStorage.setItem(CORREO_VERIFICACION_KEY, email.trim())
+        window.location.hash = 'confirmar-cuenta'
+        return
       }
+
+      setError(texto)
     } finally {
       setCargando(false)
     }
@@ -58,8 +58,6 @@ const Login = () => {
     <Disenoacceso
       title="Bienvenidos a Agrosoft"
       subtitle="Ingresa tus datos para acceder a la cuenta"
-      titleClassName="text-4xl"
-      contentClassName="max-w-xl"
     >
       <form onSubmit={handleLogin} className='flex flex-col gap-5'>
         <div>
@@ -93,7 +91,7 @@ const Login = () => {
             id='login-password' 
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={`${inputClass} pr-12`}
+            className={inputActionClass}
             required
             autoComplete='current-password'
           />
@@ -103,7 +101,7 @@ const Login = () => {
             onClick={() => setMostrarPassword(!mostrarPassword)}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
           >
-            {mostrarPassword ? <EyeOff aria-hidden='true' className="w-6 h-6" /> : <Eye aria-hidden='true' className="w-6 h-6" />}
+            {mostrarPassword ? <EyeOff aria-hidden='true' className="w-5 h-5" /> : <Eye aria-hidden='true' className="w-5 h-5" />}
           </button>
         </div>
       </div>
@@ -133,7 +131,7 @@ const Login = () => {
       <button
         type="submit"
         disabled={cargando}
-        className='bg-[#144B29] text-white text-lg font-semibold px-4 rounded-lg hover:bg-green-800 py-4 w-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
+        className={primaryButtonClass}
       >
         {cargando ? 'Ingresando…' : 'Iniciar sesión'}
       </button>

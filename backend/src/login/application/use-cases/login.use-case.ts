@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { JwtSignOptions } from '@nestjs/jwt';
 import { compare } from 'bcryptjs';
 
 import { Usuario } from '../../../usuarios/domain/entities/usuario';
@@ -14,6 +15,7 @@ import type { UsuarioRepositoryPort } from '../../../usuarios/domain/ports/usuar
 export interface LoginInput {
   correo: string;
   password: string;
+  recordarme?: boolean;
 }
 
 export interface LoginOutput {
@@ -36,7 +38,11 @@ export class LoginUseCase {
     private readonly jwtService: JwtService,
   ) {}
 
-  async execute({ correo, password }: LoginInput): Promise<LoginOutput> {
+  async execute({
+    correo,
+    password,
+    recordarme = false,
+  }: LoginInput): Promise<LoginOutput> {
     const usuario = await this.usuarioRepository.buscarPorCorreo(
       correo.trim().toLowerCase(),
     );
@@ -65,11 +71,20 @@ export class LoginUseCase {
       new Usuario({ ...usuario.props, lastLoginAt: new Date() }),
     );
 
-    const accessToken = await this.jwtService.signAsync({
-      sub: usuario.props.id,
-      correo: usuario.props.correo,
-      rolId: usuario.props.rolId,
-    });
+    // «Recordarme» alarga la vida del token (y de la cookie, que se ajusta a
+    // él en el controlador) para evitar tener que iniciar sesión cada día.
+    const expiresIn = recordarme
+      ? (process.env.JWT_REMEMBER_EXPIRES_IN ?? '30d')
+      : (process.env.JWT_EXPIRES_IN ?? '8h');
+
+    const accessToken = await this.jwtService.signAsync(
+      {
+        sub: usuario.props.id,
+        correo: usuario.props.correo,
+        rolId: usuario.props.rolId,
+      },
+      { expiresIn } as JwtSignOptions,
+    );
 
     return {
       accessToken,

@@ -1,9 +1,11 @@
 import api from '../axiosConfig';
 import type { LoginResponse, UsuarioSesion } from './loginTypes';
-
-const USUARIO_KEY = 'agrosoft_usuario';
-// Clave usada por versiones anteriores que guardaban el JWT en localStorage.
-const TOKEN_LEGACY_KEY = 'agrosoft_token';
+import {
+  USUARIO_KEY,
+  leerUsuarioGuardado,
+  limpiarSesionLocal,
+  notificarCambioSesion,
+} from './sesionAlmacen';
 
 /**
  * Sesión del frontend.
@@ -18,25 +20,32 @@ const TOKEN_LEGACY_KEY = 'agrosoft_token';
  * no se muestra la app como autenticada sin cookie válida.
  */
 export const guardarSesion = ({ usuario }: LoginResponse, recordarme = false) => {
-  [localStorage, sessionStorage].forEach((almacen) => {
-    almacen.removeItem(USUARIO_KEY);
-    almacen.removeItem(TOKEN_LEGACY_KEY);
-  });
+  limpiarSesionLocal();
 
   const almacen = recordarme ? localStorage : sessionStorage;
   almacen.setItem(USUARIO_KEY, JSON.stringify(usuario));
+  notificarCambioSesion();
 };
 
-export const obtenerUsuario = (): UsuarioSesion | null => {
-  const guardado =
-    localStorage.getItem(USUARIO_KEY) ?? sessionStorage.getItem(USUARIO_KEY);
-  if (!guardado) return null;
+/** Lectura puntual del perfil guardado. Para pintarlo, usa `useUsuarioSesion`. */
+export const obtenerUsuario = (): UsuarioSesion | null => leerUsuarioGuardado();
 
-  try {
-    return JSON.parse(guardado) as UsuarioSesion;
-  } catch {
-    return null;
-  }
+/**
+ * Refresca el perfil guardado después de editarlo en la pantalla de perfil.
+ *
+ * Solo reescribe el almacén que ya tenía la sesión (localStorage con
+ * «Recordarme», sessionStorage sin él), así que no cambia su duración.
+ */
+export const actualizarSesionGuardada = (usuario: UsuarioSesion) => {
+  let actualizado = false;
+  [localStorage, sessionStorage].forEach((almacen) => {
+    if (almacen.getItem(USUARIO_KEY)) {
+      almacen.setItem(USUARIO_KEY, JSON.stringify(usuario));
+      actualizado = true;
+    }
+  });
+
+  if (actualizado) notificarCambioSesion();
 };
 
 export const cerrarSesion = async () => {
@@ -45,9 +54,6 @@ export const cerrarSesion = async () => {
   } catch {
     // Si el backend no responde, igual se limpia la sesión local.
   } finally {
-    [localStorage, sessionStorage].forEach((almacen) => {
-      almacen.removeItem(USUARIO_KEY);
-      almacen.removeItem(TOKEN_LEGACY_KEY);
-    });
+    limpiarSesionLocal();
   }
 };

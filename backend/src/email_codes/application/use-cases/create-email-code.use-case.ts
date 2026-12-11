@@ -20,10 +20,12 @@ export class CreateEmailCodeUseCase {
     // Valida las reglas de negocio (usuario, código y expiración válidos).
     const emailCode = EmailCode.create(input);
 
-    // No debe existir un código aún válido para el mismo usuario y tipo.
+    // No debe existir un código aún válido para el mismo usuario, tipo y
+    // correo: un código del correo anterior no se reutiliza para el nuevo.
     const existente = await this.emailCodeRepository.findByUsuarioIdAndTipo(
       emailCode.usuarioId,
       emailCode.tipo,
+      emailCode.correo ?? undefined,
     );
     if (existente && existente.esValido()) {
       throw new EmailCodeAlreadyExistsError(

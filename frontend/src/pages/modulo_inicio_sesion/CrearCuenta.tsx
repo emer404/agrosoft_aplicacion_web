@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { isAxiosError } from 'axios'
 import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import Disenoacceso from '../../components/Disenoacceso'
 import { crearCuenta } from '../../api/login/registroQueries'
 import { solicitarCodigo } from '../../api/login/emailCodeQueries'
+import { mensajeError } from '../../utils/mensajeError'
 import { AVISO_CODIGO_KEY, CORREO_VERIFICACION_KEY } from './verificarcorreo'
-
-const labelClass = 'block mb-2 text-sm font-semibold text-[#686a6e]'
-const inputClass =
-  'w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50/60 text-base text-gray-800 placeholder:text-sm placeholder:text-gray-400 transition focus:bg-white focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
-const iconClass = 'absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none'
+import {
+  iconClass,
+  inputActionClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from '../../components/formStyles'
 
 const CrearCuenta = () => {
   const [mostrarPassword, setMostrarPassword] = useState(false)
@@ -52,27 +54,17 @@ const CrearCuenta = () => {
       try {
         await solicitarCodigo({ correo, tipo: 'VERIFICACION' })
       } catch (err) {
-        const mensaje = isAxiosError(err) && err.response
-          ? (err.response.data as { message?: string | string[] })?.message
-          : undefined
         sessionStorage.setItem(
           AVISO_CODIGO_KEY,
-          (Array.isArray(mensaje) ? mensaje.join('. ') : mensaje) ??
+          mensajeError(
+            err,
             'No pudimos enviar el código a tu correo. Usa "Reenviar código" para intentarlo de nuevo.',
+          ),
         )
       }
       window.location.hash = 'confirmar-cuenta'
     } catch (err) {
-      if (isAxiosError(err) && err.response) {
-        const mensaje = (err.response.data as { message?: string | string[] })?.message
-        setError(
-          Array.isArray(mensaje)
-            ? mensaje.join('. ')
-            : mensaje ?? 'No se pudo crear la cuenta',
-        )
-      } else {
-        setError('No se pudo conectar con el servidor. Intenta de nuevo.')
-      }
+      setError(mensajeError(err, 'No se pudo crear la cuenta'))
     } finally {
       setCargando(false)
     }
@@ -154,7 +146,7 @@ const CrearCuenta = () => {
             id='signup-password' 
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={`${inputClass} pr-10`}
+            className={inputActionClass}
             required
             minLength={8}
             autoComplete='new-password'
@@ -182,7 +174,7 @@ const CrearCuenta = () => {
             id='signup-password-confirm' 
             value={confirmarPassword}
             onChange={(e) => setConfirmarPassword(e.target.value)}
-            className={`${inputClass} pr-10`}
+            className={inputActionClass}
             required
             minLength={8}
             autoComplete='new-password'
@@ -212,7 +204,7 @@ const CrearCuenta = () => {
       <button
         type="submit"
         disabled={cargando}
-        className='bg-[#144B29] text-white font-semibold px-4 rounded-lg hover:bg-green-800 py-3 w-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
+        className={primaryButtonClass}
       >
         {cargando ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>

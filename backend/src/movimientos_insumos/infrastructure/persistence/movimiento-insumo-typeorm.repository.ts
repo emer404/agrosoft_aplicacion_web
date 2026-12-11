@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { MovimientoInsumoRepository } from '../../domain/ports/movimiento-insumo-repository.port';
 import { MovimientoInsumo } from '../../domain/entities/movimiento-insumo.entity';
 import { MovimientoInsumoOrmEntity } from './movimiento-insumo.orm-entity';
@@ -11,6 +11,15 @@ export class MovimientoInsumoTypeOrmRepository implements MovimientoInsumoReposi
     @InjectRepository(MovimientoInsumoOrmEntity)
     private readonly repository: Repository<MovimientoInsumoOrmEntity>,
   ) {}
+
+  private repoDe(
+    manager?: unknown,
+  ): Repository<MovimientoInsumoOrmEntity> {
+    if (manager instanceof EntityManager) {
+      return manager.getRepository(MovimientoInsumoOrmEntity);
+    }
+    return this.repository;
+  }
 
   private toDomain(entity: MovimientoInsumoOrmEntity): MovimientoInsumo {
     return new MovimientoInsumo(
@@ -23,7 +32,7 @@ export class MovimientoInsumoTypeOrmRepository implements MovimientoInsumoReposi
       entity.costoUnitarioUso,
       entity.costoTotal,
       entity.valorInventarioResultante,
-      entity.descripcion,
+      entity.descripcion ?? '',
       entity.actividadId,
       entity.usuarioId,
       entity.almacenOrigenId,
@@ -34,23 +43,28 @@ export class MovimientoInsumoTypeOrmRepository implements MovimientoInsumoReposi
     );
   }
 
-  async save(movimiento: MovimientoInsumo): Promise<MovimientoInsumo> {
-    const ormEntity = new MovimientoInsumoOrmEntity();
-    ormEntity.insumoId = movimiento.insumoId;
-    ormEntity.tipo = movimiento.tipo;
-    ormEntity.cantidadPresentacion = movimiento.cantidadPresentacion;
-    ormEntity.cantidadUso = movimiento.cantidadUso;
-    ormEntity.costoUnitarioPresentacion = movimiento.costoUnitarioPresentacion;
-    ormEntity.costoUnitarioUso = movimiento.costoUnitarioUso;
-    ormEntity.costoTotal = movimiento.costoTotal;
-    ormEntity.valorInventarioResultante = movimiento.valorInventarioResultante;
-    ormEntity.descripcion = movimiento.descripcion;
-    ormEntity.actividadId = movimiento.actividadId;
-    ormEntity.usuarioId = movimiento.usuarioId;
-    ormEntity.almacenOrigenId = movimiento.almacenOrigenId;
-    ormEntity.almacenDestinoId = movimiento.almacenDestinoId;
+  async save(
+    movimiento: MovimientoInsumo,
+    manager?: unknown,
+  ): Promise<MovimientoInsumo> {
+    const repo = this.repoDe(manager);
+    const ormEntity = repo.create({
+      insumoId: movimiento.insumoId,
+      tipo: movimiento.tipo,
+      cantidadPresentacion: movimiento.cantidadPresentacion,
+      cantidadUso: movimiento.cantidadUso,
+      costoUnitarioPresentacion: movimiento.costoUnitarioPresentacion,
+      costoUnitarioUso: movimiento.costoUnitarioUso,
+      costoTotal: movimiento.costoTotal,
+      valorInventarioResultante: movimiento.valorInventarioResultante,
+      descripcion: movimiento.descripcion,
+      actividadId: movimiento.actividadId,
+      usuarioId: movimiento.usuarioId,
+      almacenOrigenId: movimiento.almacenOrigenId,
+      almacenDestinoId: movimiento.almacenDestinoId,
+    });
 
-    const savedEntity = await this.repository.save(ormEntity);
+    const savedEntity = await repo.save(ormEntity);
     return this.toDomain(savedEntity);
   }
 

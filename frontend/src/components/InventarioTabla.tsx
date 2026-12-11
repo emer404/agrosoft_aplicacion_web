@@ -6,6 +6,8 @@ interface Props {
   onSalida:  (id: string) => void;
   onEdit:    (producto: Producto) => void;
   onDelete:  (id: string) => void;
+  /** Texto del estado vacío cuando el filtro no encuentra coincidencias */
+  mensajeVacio?: string;
 }
 
 const rowAnimClass = [
@@ -66,7 +68,7 @@ function cantidadClase(cantidad: number, stockMinimo: number) {
   return "qty-ok";
 }
 
-export function InventarioTabla({ productos, onEntrada, onSalida, onEdit, onDelete }: Props) {
+export function InventarioTabla({ productos, onEntrada, onSalida, onEdit, onDelete, mensajeVacio }: Props) {
   return (
     <div className="tabla-card animate-slideUp">
       <div className="tabla-overflow">
@@ -163,7 +165,7 @@ export function InventarioTabla({ productos, onEntrada, onSalida, onEdit, onDele
         {productos.length === 0 && (
           <div className="tabla-empty">
             <div className="tabla-empty-icon">📭</div>
-            <p>No hay productos en el inventario</p>
+            <p>{mensajeVacio ?? "No hay productos en el inventario"}</p>
           </div>
         )}
       </div>

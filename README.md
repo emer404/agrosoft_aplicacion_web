@@ -158,6 +158,7 @@ la sección 15 (errores frecuentes) antes de modificar archivos.
 | URL de la API en el frontend | `http://localhost:3000` | `VITE_API_URL` |
 | Nombre de la cookie de sesión | `agrosoft_access_token` | `backend/src/shared/auth/auth-cookie.ts` |
 | Vigencia del JWT | `24h` | `JWT_EXPIRES_IN` |
+| Vigencia con «Recordarme» | `30d` | `JWT_REMEMBER_EXPIRES_IN` |
 | Rol por defecto del registro | `2` (`USER`) | `DEFAULT_ROL_ID` |
 | Webhook del asistente | `http://localhost:5678/webhook/agrosoft-preguntar` | `N8N_WEBHOOK_URL` |
 | Zona horaria de la base | `America/Bogota` | `TZ` en compose |
@@ -207,6 +208,7 @@ PORT=3000
 # JWT
 JWT_SECRET=<secreto del equipo o generado en local>
 JWT_EXPIRES_IN=24h
+JWT_REMEMBER_EXPIRES_IN=30d
 
 # Cookie de sesión
 COOKIE_SECURE=false
@@ -355,6 +357,17 @@ psql -h localhost -p 5432 -U agrosoft -d db_agrosoft -f backend/db/seed.sql
 Ambos comandos son seguros sobre una base vacía. `seed.sql` es idempotente (no duplica roles
 ni sobrescribe nombres); `schema.sql` fallaría con «ya existe» si las tablas ya están creadas,
 que es la señal de que no hace falta ejecutarlo.
+
+### Migraciones sobre una base existente
+
+Los cambios de esquema posteriores van en `backend/db/migraciones/` (también incluidos en
+`schema.sql` para instalaciones nuevas). Son idempotentes: se pueden ejecutar varias veces.
+
+```bash
+# Módulo de venta de perritos: tablas perritos y ventas_perritos
+docker exec -i postgres_agrosoft psql -U agrosoft -d db_agrosoft \
+  < backend/db/migraciones/001_perritos.sql
+```
 
 ### Bases creadas antes de versionar el esquema
 

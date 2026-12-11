@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Leaf } from 'lucide-react'
-import farmBg from '../assets/farm_bg.png'
 
 interface DisenoaccesoProps {
   children: ReactNode
@@ -20,57 +19,22 @@ const Disenoacceso = ({
   return (
     <div className='flex min-h-dvh flex-col lg:flex-row'>
       {/* lado izquierdo - panel verde de Agrosoft (solo escritorio) */}
-      <div className='relative hidden w-1/2 bg-[#144B29] lg:flex flex-col justify-center items-center px-8 overflow-hidden'>
-        {/* fotografía de finca, apagada bajo las capas verdes */}
-        <div
-          aria-hidden='true'
-          className='pointer-events-none absolute inset-0 bg-cover bg-center'
-          style={{
-            backgroundImage: `url(${farmBg})`,
-            filter: 'saturate(0.85) contrast(1.03)',
-          }}
-        />
-
-        {/* capa 1: verde oscuro de arriba a abajo */}
+      <div className='relative hidden w-1/2 bg-[#0E311D] lg:flex flex-col justify-center items-center px-8 overflow-hidden'>
+        {/* capas lineales oscuras: dan profundidad sin fotografía */}
         <div
           aria-hidden='true'
           className='pointer-events-none absolute inset-0'
           style={{
             backgroundImage:
-              'linear-gradient(to bottom, rgba(18,66,36,0.52) 0%, rgba(12,48,26,0.66) 50%, rgba(8,32,18,0.82) 100%)',
+              'linear-gradient(to bottom, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.20) 100%)',
           }}
         />
-
-        {/* capa 2: intensifica el lado izquierdo */}
         <div
           aria-hidden='true'
           className='pointer-events-none absolute inset-0'
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(6,26,15,0.68) 0%, rgba(6,26,15,0.38) 42%, rgba(6,26,15,0.1) 74%, rgba(6,26,15,0) 100%)',
-          }}
-        />
-
-        {/* viñeta sutil: hunde bordes y esquinas para dar profundidad */}
-        <div
-          aria-hidden='true'
-          className='pointer-events-none absolute inset-0'
-          style={{
-            backgroundImage:
-              'radial-gradient(ellipse at 62% 42%, rgba(4,20,12,0) 30%, rgba(4,20,12,0.2) 70%, rgba(4,20,12,0.42) 100%)',
-          }}
-        />
-
-        {/* patrón de cuadrícula tenue */}
-        <div
-          aria-hidden='true'
-          className='pointer-events-none absolute inset-0'
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-            maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 85%)',
-            WebkitMaskImage: 'radial-gradient(ellipse at center, black 30%, transparent 85%)',
+              'linear-gradient(to right, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.06) 40%, rgba(0,0,0,0) 75%)',
           }}
         />
 
@@ -94,20 +58,20 @@ const Disenoacceso = ({
         </div>
       </div>
 
-      {/* cabecera de marca en móvil/tableta: fotografía con corte inclinado */}
+      {/* cabecera de marca en móvil/tableta: mismo tratamiento que el panel izquierdo */}
       <div className='relative lg:hidden'>
         <div
-          className='relative flex h-40 items-center justify-center overflow-hidden rounded-bl-[1.5rem] bg-[#144B29] px-5 sm:h-44'
+          className='relative flex h-40 items-center justify-center overflow-hidden rounded-bl-[1.5rem] bg-[#0E311D] px-5 sm:h-44'
           style={{
             clipPath: 'polygon(0 0, 100% 0, 100% 72%, 0 100%)',
           }}
         >
           <div
             aria-hidden='true'
-            className='pointer-events-none absolute inset-0 bg-cover bg-center'
+            className='pointer-events-none absolute inset-0'
             style={{
-              backgroundImage: `url(${farmBg})`,
-              filter: 'saturate(0.85) contrast(1.03)',
+              backgroundImage:
+                'linear-gradient(to bottom, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.20) 100%)',
             }}
           />
           <div
@@ -115,15 +79,7 @@ const Disenoacceso = ({
             className='pointer-events-none absolute inset-0'
             style={{
               backgroundImage:
-                'linear-gradient(to bottom, rgba(16,58,31,0.55) 0%, rgba(8,32,18,0.78) 100%)',
-            }}
-          />
-          <div
-            aria-hidden='true'
-            className='pointer-events-none absolute inset-0'
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(6,26,15,0.45) 0%, rgba(6,26,15,0.1) 55%, rgba(6,26,15,0) 100%)',
+                'linear-gradient(to right, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.06) 40%, rgba(0,0,0,0) 75%)',
             }}
           />
           <div className='relative -mt-4 flex items-center gap-3'>

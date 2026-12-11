@@ -23,6 +23,11 @@ export class EmailCodeOrmEntity {
   @JoinColumn({ name: 'usuarioId' })
   usuario: UsuarioOrmEntity;
 
+  // Correo al que se envió el código: la verificación exige que coincida.
+  // Nullable solo por compatibilidad con códigos anteriores a esta columna.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  correo: string | null;
+
   @Column({ name: 'code', type: 'varchar', length: 6 })
   codigo: string;
 

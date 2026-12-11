@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Leaf, Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { preguntarAlAsistente } from '../api/asistente/asistenteMutations';
+import { CHAT_SESSION_KEY } from '../api/login/sesionAlmacen';
+import { useUsuarioSesion } from '../api/login/useUsuarioSesion';
 
 /* ── Paleta (misma del sidebar / topbar) ───────────────────── */
 const PANEL_HEADER = 'bg-[#1a3028]';
@@ -21,20 +23,37 @@ const SALUDO: Mensaje = {
     '¡Hola! Soy el asistente de Agrosoft. Pregúntame sobre insumos, almacenes, actividades, ventas o cómo usar el sistema.',
 };
 
-/** Identificador estable por navegador para conservar la memoria de la conversación. */
-const obtenerSessionId = (): string => {
-  const clave = 'agrosoft-chat-session';
+/**
+ * Identificador de conversación del asistente, estable por sesión de usuario.
+ *
+ * Se guarda junto al id del usuario que lo creó: si en el mismo navegador
+ * inicia sesión otra persona, el id anterior no se reutiliza (se genera uno
+ * nuevo) para que no herede la memoria de n8n del usuario anterior. Al cerrar
+ * sesión, `limpiarSesionLocal` borra la clave por completo.
+ */
+const obtenerSessionId = (usuarioId: number | undefined): string => {
   try {
-    const guardada = localStorage.getItem(clave);
-    if (guardada) return guardada;
+    const guardado = localStorage.getItem(CHAT_SESSION_KEY);
+    if (guardado) {
+      const [duenio, ...resto] = guardado.split(':');
+      const id = resto.join(':');
+      if (id && (usuarioId === undefined || duenio === String(usuarioId))) {
+        return guardado;
+      }
+    }
     const nueva =
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `sesion-${Date.now()}`;
-    localStorage.setItem(clave, nueva);
-    return nueva;
+    const valor = usuarioId === undefined ? nueva : `${usuarioId}:${nueva}`;
+    localStorage.setItem(CHAT_SESSION_KEY, valor);
+    return valor;
   } catch {
-    return 'agrosoft';
+    // Sin almacenamiento disponible: id efímero por carga de página, nunca
+    // un valor fijo compartido entre usuarios/dispositivos.
+    return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `sesion-${Date.now()}-${Math.random()}`;
   }
 };
 
@@ -45,7 +64,8 @@ export default function ChatAsistente() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sessionIdRef = useRef(obtenerSessionId());
+  const usuario = useUsuarioSesion();
+  const sessionIdRef = useRef(obtenerSessionId(usuario?.id));
   const siguienteIdRef = useRef(2);
   const zonaMensajesRef = useRef<HTMLDivElement>(null);
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { isAxiosError } from 'axios'
 import Disenoacceso from '../../components/Disenoacceso'
 import { solicitarCodigo, verificarCodigo } from '../../api/login/emailCodeQueries'
+import { obtenerUsuario } from '../../api/login/sesion'
+import { mensajeError } from '../../utils/mensajeError'
 
 /** Clave donde CrearCuenta guarda el correo que debe confirmarse. */
 export const CORREO_VERIFICACION_KEY = 'agrosoft_correo_verificacion'
@@ -15,18 +16,11 @@ const SEGUNDOS_REENVIO = 59
 const casillaClass =
   'h-16 w-11 sm:w-12 rounded-lg border text-center text-2xl font-semibold text-[#5b6169] transition focus:outline-none focus:border-[#144B29] focus:ring-2 focus:ring-[#144B29]/15'
 
-const mensajeDeError = (err: unknown) => {
-  if (isAxiosError(err) && err.response) {
-    const mensaje = (err.response.data as { message?: string | string[] })?.message
-    return Array.isArray(mensaje)
-      ? mensaje.join('. ')
-      : mensaje ?? 'Código inválido o expirado'
-  }
-  return 'No se pudo conectar con el servidor. Intenta de nuevo.'
-}
-
 const ConfirmarCuenta = () => {
   const [email] = useState(() => sessionStorage.getItem(CORREO_VERIFICACION_KEY) ?? '')
+  // Si ya hay sesión, el flujo viene del Perfil (cambio de correo) y al
+  // terminar debe volver allí, no a crear cuenta ni al login.
+  const [autenticado] = useState(() => Boolean(obtenerUsuario()))
   const [digitos, setDigitos] = useState<string[]>(Array(LONGITUD_CODIGO).fill(''))
   const [cargando, setCargando] = useState(false)
   // Aviso que deja CrearCuenta si el envío inicial del código falló.
@@ -117,12 +111,16 @@ const ConfirmarCuenta = () => {
     try {
       await verificarCodigo({ correo: email, tipo: 'VERIFICACION', codigo })
       sessionStorage.removeItem(CORREO_VERIFICACION_KEY)
-      setExito('Cuenta confirmada correctamente. Redirigiendo al inicio de sesión…')
+      setExito(
+        autenticado
+          ? 'Correo confirmado correctamente. Redirigiendo a tu perfil…'
+          : 'Cuenta confirmada correctamente. Redirigiendo al inicio de sesión…',
+      )
       setTimeout(() => {
-        window.location.hash = 'login'
+        window.location.hash = autenticado ? 'perfil' : 'login'
       }, 1500)
     } catch (err) {
-      setError(mensajeDeError(err))
+      setError(mensajeError(err, 'Código inválido o expirado'))
     } finally {
       setCargando(false)
     }
@@ -146,7 +144,7 @@ const ConfirmarCuenta = () => {
       setSegundos(SEGUNDOS_REENVIO)
       setExito('Te enviamos un nuevo código a tu correo electrónico.')
     } catch (err) {
-      setError(mensajeDeError(err))
+      setError(mensajeError(err, 'Código inválido o expirado'))
     } finally {
       setReenviando(false)
     }
@@ -230,7 +228,7 @@ const ConfirmarCuenta = () => {
           onClick={(e) => {
             e.preventDefault()
             sessionStorage.removeItem(CORREO_VERIFICACION_KEY)
-            window.location.hash = 'crear-cuenta'
+            window.location.hash = autenticado ? 'perfil' : 'crear-cuenta'
           }}
           className='text-sm font-semibold text-green-600 hover:text-green-800'
         >

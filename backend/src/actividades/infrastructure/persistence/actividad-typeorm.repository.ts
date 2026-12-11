@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ActividadDomain, ActividadProps } from '../../domain/entities/actividad.entity';
@@ -16,7 +16,9 @@ export class TypeOrmActividadRepository implements ActividadRepositoryPort {
   ) {}
 
   async create(actividad: ActividadDomain): Promise<ActividadDomain> {
-    const persistence = this.actividadesRepository.create(this.toPersistence(actividad.toPrimitives()));
+    const props = actividad.toPrimitives();
+    this.validarRangoFechas(props.fecha_inicio, props.fecha_fin);
+    const persistence = this.actividadesRepository.create(this.toPersistence(props));
     const saved = await this.actividadesRepository.save(persistence);
     const withRelations = await this.findById(saved.id_actividad);
     return withRelations ?? this.toDomain(saved);
@@ -57,6 +59,11 @@ export class TypeOrmActividadRepository implements ActividadRepositoryPort {
       return null;
     }
 
+    this.validarRangoFechas(
+      actividad.fecha_inicio ?? existing.fecha_inicio,
+      actividad.fecha_fin ?? existing.fecha_fin,
+    );
+
     await this.actividadesRepository.update({ id_actividad: id }, actividad);
     return this.findById(id);
   }
@@ -64,6 +71,21 @@ export class TypeOrmActividadRepository implements ActividadRepositoryPort {
   async delete(id: number): Promise<boolean> {
     const result = await this.actividadesRepository.delete({ id_actividad: id });
     return Boolean(result.affected);
+  }
+
+  private validarRangoFechas(
+    fechaInicio?: string | null,
+    fechaFin?: string | null,
+  ): void {
+    if (!fechaInicio || !fechaFin) {
+      return;
+    }
+
+    if (new Date(fechaFin).getTime() < new Date(fechaInicio).getTime()) {
+      throw new BadRequestException(
+        `La fecha de fin (${fechaFin}) no puede ser anterior a la fecha de inicio (${fechaInicio}).`,
+      );
+    }
   }
 
   private toPersistence(actividad: ActividadProps): Partial<ActividadOrmEntity> {

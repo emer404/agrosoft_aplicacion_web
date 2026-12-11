@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InsumosModule } from './insumos/insumos.module';
 import { AlmacenesModule } from './almacenes/almacenes.module';
@@ -34,6 +35,16 @@ import { ActividadesHerramientasModule } from './actividades_herramientas/activi
 import { ActividadesResponsablesModule } from './actividades_responsables/actividades_responsables.module';
 import { ActividadesServiciosModule } from './actividades_servicios/actividades_servicios.module';
 import { AsistenteModule } from './ruta_n8n/asistente/asistente.module';
+import { LotesModule } from './lotes/lotes.module';
+import { SublotesModule } from './sublotes/sublotes.module';
+import { CultivosModule } from './cultivos/cultivos.module';
+import { EpasModule } from './epas/epas.module';
+import { TiposCultivosWikiModule } from './tipos_cultivos_wiki/tipos_cultivos_wiki.module';
+import { WikiTipoEpaModule } from './wiki_tipo_epa/wiki_tipo_epa.module';
+import { EpaTiposCultivosWikiModule } from './epa_tipos_cultivos_wiki/epa_tipos_cultivos_wiki.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { PerritosModule } from './perritos/perritos.module';
+import { DomainExceptionFilter } from './shared/infrastructure/http/domain-exception.filter';
 
 @Module({
   imports: [
@@ -100,6 +111,27 @@ import { AsistenteModule } from './ruta_n8n/asistente/asistente.module';
     ActividadesResponsablesModule,
     ActividadesServiciosModule,
     AsistenteModule,
+
+    // 7. Módulos de cultivos y lotes (pantallas Cultivos y Lotes)
+    LotesModule,
+    SublotesModule,
+    CultivosModule,
+
+    // 8. Wiki agronómica (enfermedades, plagas, arvenses y deficiencias)
+    EpasModule,
+    TiposCultivosWikiModule,
+    WikiTipoEpaModule,
+    EpaTiposCultivosWikiModule,
+
+    // 9. Dashboard: resumen agregado de solo lectura para la pantalla de inicio
+    DashboardModule,
+
+    // 10. Venta de perritos (catálogo y ventas, independiente de Ventas)
+    PerritosModule,
+  ],
+  providers: [
+    // Traduce errores de dominio y de PostgreSQL a 400/404/409.
+    { provide: APP_FILTER, useClass: DomainExceptionFilter },
   ],
 })
 export class AppModule {}

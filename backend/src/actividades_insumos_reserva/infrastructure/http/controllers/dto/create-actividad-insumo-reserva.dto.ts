@@ -1,4 +1,4 @@
-import { IsNumber, IsNotEmpty, Min } from 'class-validator';
+import { IsNumber, IsNotEmpty, IsPositive } from 'class-validator';
 
 export class CreateActividadInsumoReservaDto {
   @IsNumber()
@@ -10,6 +10,6 @@ export class CreateActividadInsumoReservaDto {
   insumoId: number;
 
   @IsNumber()
-  @Min(0)
+  @IsPositive()
   cantidadReservada: number;
 }

@@ -6,7 +6,8 @@ import type { TipoEmailCode } from '../../../../domain/entities/email_code.entit
  *
  * Basado en la tabla `email_codes`:
  *   usuarioId  integer      FK → usuarios.id
- *   tipo       varchar(10)  'VERIFICACION' | 'RECUPERACION'
+ *   correo     varchar(255) correo al que se envía (queda ligado al código)
+ *   tipo       varchar(20)  'VERIFICACION' | 'RECUPERACION'
  *   code       varchar(6)   código numérico de 6 dígitos
  *   expiresAt  timestamp    fecha de expiración (obligatoria, debe ser futura)
  *
